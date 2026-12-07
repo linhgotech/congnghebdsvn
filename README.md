@@ -10,7 +10,8 @@ propflow-vn/
 │   └── api/                  # NestJS API + BullMQ Syndication Worker + Prisma -> Render
 ├── packages/
 │   └── shared/               # Shared Zod schemas, Enums, Lead Scoring Engine & DTOs
-├── docs/                     # PROJECT_CHARTER, ROADMAP_SPRINTS, RISK_REGISTER, SECURITY_CHECKLIST
+├── docs/                     # PROJECT_CHARTER, ROADMAP_SPRINTS, RISK_REGISTER, SECURITY_CHECKLIST, DATABASE_NAMING_STANDARD, PLATFORM_DEPLOYMENT_GUIDE
+├── scripts/                  # verify-db-prefix.mjs (kiểm tra tự động tiếp đầu ngữ cnbds_)
 ├── infra/
 │   ├── nginx/nginx.conf      # Reverse proxy TLS 1.3 / HTTP2 / Gzip / Rate Limiting
 │   └── k6/load-test.js       # Load test 50 -> 300 -> 500 VU
@@ -66,9 +67,7 @@ npm run build        # Build toàn bộ Monorepo (shared + api + web)
 k6 run -e API_BASE_URL=http://localhost:4000 infra/k6/load-test.js
 ```
 
-## 4. Triển khai Production (Supabase + Render + Vercel + GitHub Actions)
-1. **Supabase:** Tạo Project PostgreSQL 16 -> chạy `npm run prisma:migrate` (tự động kích hoạt `postgis`, `vector`, `pgcrypto`, RLS và Supabase Realtime Publication cho 4 bảng cốt lõi) -> chạy `npm run prisma:seed`.
-2. **Render:** Kết nối repo GitHub với `render.yaml` để tự động khởi tạo `propflow-api`, `propflow-syndication-worker` và `propflow-redis`.
-3. **Vercel:** Import thư mục `apps/web` (Root Directory: `apps/web`), điền biến môi trường `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-4. **GitHub Secrets:** Điền `DATABASE_URL`, `DIRECT_URL`, `RENDER_API_DEPLOY_HOOK_URL`, `RENDER_WORKER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` để kích hoạt CI/CD tự động mỗi lần push vào `main`.
+## 4. Quy chuẩn CSDL (`cnbds_`) & Triển khai Production
+- **Quy tắc bắt buộc:** 100% bảng CSDL (hiện tại & phát sinh mới về sau) đều bắt buộc mang tiếp đầu ngữ `cnbds_` (`cnbds_admin_units`, `cnbds_properties`, `cnbds_customers`, ...). Xem chi tiết tại [docs/DATABASE_NAMING_STANDARD.md](./docs/DATABASE_NAMING_STANDARD.md) và kiểm tra bằng `npm run verify:db-prefix`.
+- **Hướng dẫn cấu hình chi tiết từng nền tảng & đồng bộ CI/CD (GitHub ↔ Supabase ↔ Render ↔ Vercel):** Xem đầy đủ từng bước tại [docs/PLATFORM_DEPLOYMENT_GUIDE.md](./docs/PLATFORM_DEPLOYMENT_GUIDE.md).
 # congnghebdsvn

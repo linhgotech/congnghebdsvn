@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
@@ -700,5 +702,36 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     expect(
       res.body.data.similarProperties.every((p: any) => p.status === PropertyStatus.AVAILABLE),
     ).toBe(true);
+  });
+
+  it('TC-07: Enforces cnbds_ table prefix across 100% of Prisma schema models and SQL migrations', () => {
+    const schemaFile = path.resolve(__dirname, '..', 'prisma', 'schema.prisma');
+    const schemaContent = fs.readFileSync(schemaFile, 'utf8');
+    const models = [...schemaContent.matchAll(/model\s+(\w+)\s*\{([\s\S]*?)\n\}/g)];
+    expect(models.length).toBeGreaterThanOrEqual(11);
+
+    for (const [, modelName, body] of models) {
+      const mapMatch = body.match(/@@map\(\s*"([^"]+)"\s*\)/);
+      expect(mapMatch).not.toBeNull();
+      expect(mapMatch?.[1].startsWith('cnbds_')).toBe(true);
+      if (!mapMatch?.[1].startsWith('cnbds_')) {
+        throw new Error(`Model ${modelName} must map to a cnbds_* table`);
+      }
+    }
+
+    const migrationFile = path.resolve(
+      __dirname,
+      '..',
+      'prisma',
+      'migrations',
+      '20260101000000_init',
+      'migration.sql',
+    );
+    const sql = fs.readFileSync(migrationFile, 'utf8');
+    const createdTables = [
+      ...sql.matchAll(/CREATE\s+TABLE\s+"([^"]+)"/gi),
+    ].map((m) => m[1]);
+    expect(createdTables.length).toBeGreaterThanOrEqual(11);
+    expect(createdTables.every((tbl) => tbl.startsWith('cnbds_'))).toBe(true);
   });
 });

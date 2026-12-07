@@ -452,7 +452,7 @@ export default function AdminInventoryPage() {
                     : 'Thêm bất động sản mới vào kho'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Tự động ghi Audit Log và đồng bộ dữ liệu AI RAG `knowledge_chunks`.
+                  Tự động ghi Audit Log và đồng bộ dữ liệu AI RAG `cnbds_knowledge_chunks`.
                 </p>
               </div>
               <button

@@ -10,7 +10,8 @@
 
 ## 2. Phạm vi Triển khai Địa lý (34 Tỉnh/Thành Ready)
 - **Phase 1 (Go-Live mặc định):** **TP. Cần Thơ** (`provinceCode: "92"`, `slug: "can-tho"`), kích hoạt trọng điểm khu vực Ninh Kiều, Cái Răng, Bình Thủy, Ô Môn, Thốt Nốt và các phường/xã trực thuộc.
-- **Phase 2 (Nhân bản toàn quốc):** Kiến trúc bảng `admin_units` 2 cấp (`PROVINCE -> WARD`) nạp sẵn khung **34 tỉnh/thành phố** kết hợp Feature Flag `ENABLE_34_PROVINCES` và công tắc kích hoạt theo tỉnh trên Admin UI — mở rộng toàn quốc mà không sửa schema hay URL SEO.
+- **Phase 2 (Nhân bản toàn quốc):** Kiến trúc bảng `cnbds_admin_units` 2 cấp (`PROVINCE -> WARD`) nạp sẵn khung **34 tỉnh/thành phố** kết hợp Feature Flag `ENABLE_34_PROVINCES` và công tắc kích hoạt theo tỉnh trên Admin UI — mở rộng toàn quốc mà không sửa schema hay URL SEO.
+- **Quy chuẩn CSDL:** 100% bảng CSDL (hiện tại & tương lai) bắt buộc có tiếp đầu ngữ `cnbds_` (chi tiết xem `docs/DATABASE_NAMING_STANDARD.md`).
 
 ## 3. Hạ tầng Công nghệ Bắt buộc
 | Tầng hệ thống | Công nghệ chuẩn | Nền tảng triển khai |

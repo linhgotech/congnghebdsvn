@@ -1,3 +1,10 @@
+// ==============================================================================
+// PropFlow VN — Prisma Schema (PostgreSQL 16 + PostGIS + pgvector)
+// QUY TẮC BẮT BUỘC: 100% bảng CSDL (hiện tại & phát sinh về sau) PHẢI bắt đầu
+// bằng tiếp đầu ngữ `cnbds_` thông qua directive `@@map("cnbds_...")`.
+// Được kiểm tra tự động bởi `npm run verify:db-prefix`, Jest `TC-07` & CI/CD.
+// ==============================================================================
+
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
@@ -100,7 +107,7 @@ model AdminUnit {
   @@unique([level, slug, parentCode])
   @@index([parentCode, isActive])
   @@index([level, isActive])
-  @@map("admin_units")
+  @@map("cnbds_admin_units")
 }
 
 model User {
@@ -118,7 +125,7 @@ model User {
   assignedCustomers  Customer[]         @relation("CustomerAgent")
   auditLogs          PropertyAuditLog[]
 
-  @@map("users")
+  @@map("cnbds_users")
 }
 
 model Property {
@@ -159,7 +166,7 @@ model Property {
 
   @@index([provinceCode, status, transactionType, priceVnd])
   @@index([wardCode, status])
-  @@map("properties")
+  @@map("cnbds_properties")
 }
 
 model PropertyAuditLog {
@@ -175,7 +182,7 @@ model PropertyAuditLog {
   changedBy User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
 
   @@index([propertyId, createdAt])
-  @@map("property_audit_logs")
+  @@map("cnbds_property_audit_logs")
 }
 
 model DistributionChannel {
@@ -189,7 +196,7 @@ model DistributionChannel {
 
   channelPosts ChannelPost[]
 
-  @@map("distribution_channels")
+  @@map("cnbds_distribution_channels")
 }
 
 model ChannelPost {
@@ -219,7 +226,7 @@ model ChannelPost {
 
   @@index([propertyId, channelCode])
   @@index([publishStatus])
-  @@map("channel_posts")
+  @@map("cnbds_channel_posts")
 }
 
 model PostAnalyticsEvent {
@@ -237,7 +244,7 @@ model PostAnalyticsEvent {
 
   @@index([channelPostId, occurredAt])
   @@index([occurredAt])
-  @@map("post_analytics_events")
+  @@map("cnbds_post_analytics_events")
 }
 
 model Customer {
@@ -258,7 +265,7 @@ model Customer {
   activities    LeadActivity[]
 
   @@index([leadTier, leadScore])
-  @@map("customers")
+  @@map("cnbds_customers")
 }
 
 model CustomerDemand {
@@ -280,7 +287,7 @@ model CustomerDemand {
 
   @@index([customerId, horizon, status])
   @@index([horizon, targetDate])
-  @@map("customer_demands")
+  @@map("cnbds_customer_demands")
 }
 
 model LeadActivity {
@@ -299,7 +306,7 @@ model LeadActivity {
   channelPost ChannelPost? @relation(fields: [channelPostId], references: [id], onDelete: SetNull)
 
   @@index([customerId, createdAt])
-  @@map("lead_activities")
+  @@map("cnbds_lead_activities")
 }
 
 model KnowledgeChunk {
@@ -314,5 +321,5 @@ model KnowledgeChunk {
   property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
   @@index([propertyId])
-  @@map("knowledge_chunks")
+  @@map("cnbds_knowledge_chunks")
 }

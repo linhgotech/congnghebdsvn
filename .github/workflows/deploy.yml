@@ -33,6 +33,9 @@ jobs:
       - name: Generate Prisma Client
         run: npm run prisma:generate
 
+      - name: Enforce cnbds_ Database Table Prefix Policy
+        run: npm run verify:db-prefix
+
       - name: Lint All Workspaces
         run: npm run lint
 

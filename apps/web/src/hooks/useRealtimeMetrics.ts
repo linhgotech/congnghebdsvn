@@ -41,7 +41,12 @@ export function useRealtimeMetrics(invalidateKeys: string[][] = [['dashboard-met
       return () => clearInterval(interval);
     }
 
-    const tables = ['properties', 'channel_posts', 'customers', 'post_analytics_events'];
+    const tables = [
+      'cnbds_properties',
+      'cnbds_channel_posts',
+      'cnbds_customers',
+      'cnbds_post_analytics_events',
+    ];
     const channel = supabase.channel('propflow-admin-realtime');
 
     for (const table of tables) {

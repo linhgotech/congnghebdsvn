@@ -454,7 +454,7 @@ export class PropertiesService {
         await tx.propertyAuditLog.createMany({ data: auditEntries });
       }
 
-      // Immediately sync RAG knowledge_chunks when price/status/details change
+      // Immediately sync RAG cnbds_knowledge_chunks when price/status/details change
       await this.syncKnowledgeChunkTx(tx, prop);
       return prop;
     });
