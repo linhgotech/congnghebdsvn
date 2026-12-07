@@ -1,0 +1,92 @@
+name: PropFlow VN — CI/CD Production Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: propflow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality_and_security:
+    name: Lint, Typecheck, Tests & Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Monorepo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Workspace Dependencies
+        run: npm ci || npm install
+
+      - name: Build Shared Package
+        run: npm run build:shared
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+
+      - name: Lint All Workspaces
+        run: npm run lint
+
+      - name: Typecheck All Workspaces
+        run: npm run typecheck
+
+      - name: Run Unit & E2E Security/Business Test Suite (TC-01 -> TC-06)
+        run: npm run test
+
+      - name: Build API & Web Artifacts
+        run: npm run build:api && npm run build:web
+
+      - name: Security Dependency Audit
+        run: npm audit --audit-level=critical
+
+  deploy_production:
+    name: Migrate Supabase -> Deploy Render API/Worker -> Deploy Vercel Web
+    needs: quality_and_security
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Monorepo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Workspace Dependencies
+        run: npm ci || npm install
+
+      - name: Deploy Prisma Migrations to Supabase PostgreSQL
+        if: ${{ secrets.DIRECT_URL != '' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: npm run prisma:migrate
+
+      - name: Trigger Render API Deploy Hook
+        if: ${{ secrets.RENDER_API_DEPLOY_HOOK_URL != '' }}
+        run: curl -fsS -X POST "${{ secrets.RENDER_API_DEPLOY_HOOK_URL }}"
+
+      - name: Trigger Render BullMQ Worker Deploy Hook
+        if: ${{ secrets.RENDER_WORKER_DEPLOY_HOOK_URL != '' }}
+        run: curl -fsS -X POST "${{ secrets.RENDER_WORKER_DEPLOY_HOOK_URL }}"
+
+      - name: Deploy Next.js 15 Frontend to Vercel Production
+        if: ${{ secrets.VERCEL_TOKEN != '' }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npx --yes vercel@latest pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
+          npx --yes vercel@latest build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"

@@ -1,0 +1,318 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [postgis, vector, pgcrypto]
+}
+
+enum AdminUnitLevel {
+  PROVINCE
+  WARD
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  MANAGER
+  AGENT
+}
+
+enum TransactionType {
+  SALE
+  RENT
+}
+
+enum PropertyType {
+  TOWNHOUSE
+  LAND
+  VILLA
+  APARTMENT
+  SHOPHOUSE
+  COMMERCIAL
+}
+
+enum PropertyStatus {
+  DRAFT
+  AVAILABLE
+  RESERVED_DEPOSIT
+  SOLD_LEASED
+  OFF_MARKET
+}
+
+enum PublishStatus {
+  QUEUED
+  PUBLISHING
+  PUBLISHED
+  FAILED_RETRYABLE
+  MANUAL_EXPORT_READY
+}
+
+enum AnalyticsEventType {
+  IMPRESSION
+  VERIFIED_VIEW
+  PHONE_CLICK
+  ZALO_CLICK
+  LEAD_SUBMIT
+}
+
+enum LeadTier {
+  HOT
+  WARM
+  COLD
+}
+
+enum DemandHorizon {
+  PAST
+  PRESENT
+  FUTURE
+}
+
+enum DemandStatus {
+  ACTIVE
+  FULFILLED
+  DROPPED
+  SCHEDULED
+}
+
+enum ActorType {
+  AI_AGENT
+  HUMAN_AGENT
+  SYSTEM
+}
+
+model AdminUnit {
+  code       String         @id
+  parentCode String?        @map("parent_code")
+  name       String
+  slug       String
+  level      AdminUnitLevel
+  isActive   Boolean        @default(false) @map("is_active")
+
+  parent               AdminUnit?  @relation("AdminUnitHierarchy", fields: [parentCode], references: [code], onDelete: SetNull)
+  children             AdminUnit[] @relation("AdminUnitHierarchy")
+  propertiesByProvince Property[]  @relation("PropertyProvince")
+  propertiesByWard     Property[]  @relation("PropertyWard")
+
+  @@unique([level, slug, parentCode])
+  @@index([parentCode, isActive])
+  @@index([level, isActive])
+  @@map("admin_units")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  fullName      String   @map("full_name")
+  phone         String?
+  role          UserRole @default(AGENT)
+  provinceScope String[] @default(["92"]) @map("province_scope")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  assignedProperties Property[]         @relation("PropertyAgent")
+  assignedCustomers  Customer[]         @relation("CustomerAgent")
+  auditLogs          PropertyAuditLog[]
+
+  @@map("users")
+}
+
+model Property {
+  id              String          @id @default(uuid())
+  code            String          @unique
+  title           String
+  slug            String          @unique
+  description     String          @db.Text
+  transactionType TransactionType @map("transaction_type")
+  propertyType    PropertyType    @map("property_type")
+  priceVnd        BigInt          @map("price_vnd")
+  areaM2          Decimal         @map("area_m2") @db.Decimal(10, 2)
+  bedrooms        Int?
+  bathrooms       Int?
+  floors          Int?
+  direction       String?
+  roadWidthM      Decimal?        @map("road_width_m") @db.Decimal(6, 2)
+  addressDetail   String?         @map("address_detail")
+  legalStatus     String?         @map("legal_status")
+  status          PropertyStatus  @default(DRAFT)
+  provinceCode    String          @map("province_code")
+  wardCode        String          @map("ward_code")
+  latitude        Float?
+  longitude       Float?
+  images          String[]        @default([])
+  assignedAgentId String?         @map("assigned_agent_id")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  province        AdminUnit            @relation("PropertyProvince", fields: [provinceCode], references: [code])
+  ward            AdminUnit            @relation("PropertyWard", fields: [wardCode], references: [code])
+  assignedAgent   User?                @relation("PropertyAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  auditLogs       PropertyAuditLog[]
+  channelPosts    ChannelPost[]
+  analyticsEvents PostAnalyticsEvent[]
+  leadActivities  LeadActivity[]
+  knowledgeChunks KnowledgeChunk[]
+
+  @@index([provinceCode, status, transactionType, priceVnd])
+  @@index([wardCode, status])
+  @@map("properties")
+}
+
+model PropertyAuditLog {
+  id          String   @id @default(uuid())
+  propertyId  String   @map("property_id")
+  changedById String?  @map("changed_by_id")
+  fieldName   String   @map("field_name")
+  oldValue    String?  @map("old_value")
+  newValue    String?  @map("new_value")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  property  Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  changedBy User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([propertyId, createdAt])
+  @@map("property_audit_logs")
+}
+
+model DistributionChannel {
+  id                  String   @id @default(uuid())
+  code                String   @unique
+  name                String
+  authConfigEncrypted String?  @map("auth_config_encrypted") @db.Text
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  channelPosts ChannelPost[]
+
+  @@map("distribution_channels")
+}
+
+model ChannelPost {
+  id                String        @id @default(uuid())
+  propertyId        String        @map("property_id")
+  channelCode       String        @map("channel_code")
+  externalPostId    String?       @map("external_post_id")
+  externalUrl       String?       @map("external_url")
+  trackingShortCode String        @unique @map("tracking_short_code")
+  utmParams         Json?         @map("utm_params")
+  publishStatus     PublishStatus @default(QUEUED) @map("publish_status")
+  customContent     String?       @map("custom_content") @db.Text
+  exportPackage     Json?         @map("export_package")
+  rawViews          Int           @default(0) @map("raw_views")
+  verifiedViews     Int           @default(0) @map("verified_views")
+  phoneClicks       Int           @default(0) @map("phone_clicks")
+  leadCount         Int           @default(0) @map("lead_count")
+  publishedAt       DateTime?     @map("published_at")
+  errorMessage      String?       @map("error_message")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  property        Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  channel         DistributionChannel  @relation(fields: [channelCode], references: [code])
+  analyticsEvents PostAnalyticsEvent[]
+  leadActivities  LeadActivity[]
+
+  @@index([propertyId, channelCode])
+  @@index([publishStatus])
+  @@map("channel_posts")
+}
+
+model PostAnalyticsEvent {
+  id            BigInt             @id @default(autoincrement())
+  channelPostId String?            @map("channel_post_id")
+  propertyId    String             @map("property_id")
+  eventType     AnalyticsEventType @map("event_type")
+  visitorHash   String             @map("visitor_hash")
+  utmSource     String?            @map("utm_source")
+  dwellTimeMs   Int?               @map("dwell_time_ms")
+  occurredAt    DateTime           @default(now()) @map("occurred_at")
+
+  channelPost ChannelPost? @relation(fields: [channelPostId], references: [id], onDelete: SetNull)
+  property    Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([channelPostId, occurredAt])
+  @@index([occurredAt])
+  @@map("post_analytics_events")
+}
+
+model Customer {
+  id              String   @id @default(uuid())
+  phone           String   @unique
+  fullName        String   @map("full_name")
+  email           String?
+  zaloId          String?  @map("zalo_id")
+  leadScore       Int      @default(0) @map("lead_score")
+  leadTier        LeadTier @default(COLD) @map("lead_tier")
+  sourceChannel   String?  @map("source_channel")
+  assignedAgentId String?  @map("assigned_agent_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  assignedAgent User?            @relation("CustomerAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  demands       CustomerDemand[]
+  activities    LeadActivity[]
+
+  @@index([leadTier, leadScore])
+  @@map("customers")
+}
+
+model CustomerDemand {
+  id            String        @id @default(uuid())
+  customerId    String        @map("customer_id")
+  horizon       DemandHorizon
+  status        DemandStatus  @default(ACTIVE)
+  provinceCode  String        @map("province_code")
+  wardCodes     String[]      @default([]) @map("ward_codes")
+  propertyTypes String[]      @default([]) @map("property_types")
+  budgetMin     BigInt?       @map("budget_min")
+  budgetMax     BigInt?       @map("budget_max")
+  targetDate    DateTime?     @map("target_date")
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, horizon, status])
+  @@index([horizon, targetDate])
+  @@map("customer_demands")
+}
+
+model LeadActivity {
+  id            String    @id @default(uuid())
+  customerId    String    @map("customer_id")
+  propertyId    String?   @map("property_id")
+  channelPostId String?   @map("channel_post_id")
+  actorType     ActorType @map("actor_type")
+  activityType  String    @map("activity_type")
+  summary       String    @db.Text
+  metadata      Json?
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  property    Property?    @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  channelPost ChannelPost? @relation(fields: [channelPostId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+  @@map("lead_activities")
+}
+
+model KnowledgeChunk {
+  id         String                      @id @default(uuid())
+  propertyId String?                     @map("property_id")
+  docType    String                      @map("doc_type")
+  content    String                      @db.Text
+  metadata   Json
+  embedding  Unsupported("vector(768)")?
+  updatedAt  DateTime                    @updatedAt @map("updated_at")
+
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@map("knowledge_chunks")
+}

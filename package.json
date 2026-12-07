@@ -1,0 +1,29 @@
+{
+  "name": "propflow-vn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PropFlow VN - Multi-Channel PropTech Syndication, Inventory, SEO & 360 CRM Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@propflow/api run start:dev",
+    "dev:worker": "npm --workspace=@propflow/api run worker:dev",
+    "dev:web": "npm --workspace=@propflow/web run dev",
+    "build:shared": "npm --workspace=@propflow/shared run build",
+    "build:api": "npm --workspace=@propflow/api run build",
+    "build:web": "npm --workspace=@propflow/web run build",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "lint": "npm --workspace=@propflow/shared run lint && npm --workspace=@propflow/api run lint && npm --workspace=@propflow/web run lint",
+    "typecheck": "npm --workspace=@propflow/shared run typecheck && npm --workspace=@propflow/api run typecheck && npm --workspace=@propflow/web run typecheck",
+    "test": "npm --workspace=@propflow/shared run test && npm --workspace=@propflow/api run test",
+    "prisma:generate": "npm --workspace=@propflow/api run prisma:generate",
+    "prisma:migrate": "npm --workspace=@propflow/api run prisma:migrate",
+    "prisma:seed": "npm --workspace=@propflow/api run prisma:seed"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

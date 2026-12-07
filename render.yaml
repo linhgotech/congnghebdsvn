@@ -1,0 +1,91 @@
+# ==============================================================================
+# PropFlow VN — Render Infrastructure-as-Code Blueprint
+# Defines: NestJS API Web Service, BullMQ Syndication Worker, Managed Redis
+# ==============================================================================
+services:
+  - type: redis
+    name: propflow-redis
+    region: singapore
+    plan: starter
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: propflow-api
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: DISABLE_BULLMQ_WORKER
+        value: "true"
+      - key: ENABLE_34_PROVINCES
+        value: "false"
+      - key: DEFAULT_PROVINCE_CODE
+        value: "92"
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: propflow-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CHANNEL_ENCRYPTION_KEY
+        sync: false
+      - key: WEBHOOK_HMAC_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+  - type: worker
+    name: propflow-syndication-worker
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: node apps/api/dist/worker.js
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DISABLE_BULLMQ_WORKER
+        value: "false"
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: propflow-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: CHANNEL_ENCRYPTION_KEY
+        sync: false
+      - key: FACEBOOK_PAGE_ACCESS_TOKEN
+        sync: false
+      - key: ZALO_OA_ACCESS_TOKEN
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
