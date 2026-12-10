@@ -14,6 +14,17 @@ export class HealthController {
   ) {}
 
   @Public()
+  @Get()
+  root() {
+    return {
+      service: 'propflow-vn-api',
+      status: 'online',
+      healthCheck: '/health',
+      docs: 'PropFlow VN API v1 (CNBDS)',
+    };
+  }
+
+  @Public()
   @Get('health')
   async health() {
     let dbStatus = 'up';

@@ -21,7 +21,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://propflow.vn';
 async function fetchApiJson<T>(path: string, revalidate = 60): Promise<T | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
+    const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(`${SERVER_API_URL}${path}`, {
       next: { revalidate },
       signal: controller.signal,

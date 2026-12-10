@@ -1,3 +1,27 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
+
+// Auto-load apps/api/.env (or root .env) when running `ts-node prisma/seed.ts` directly
+if (!process.env.DATABASE_URL) {
+  for (const envPath of [
+    path.resolve(__dirname, '..', '.env'),
+    path.resolve(__dirname, '..', '..', '..', '.env'),
+  ]) {
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf8');
+      for (const line of content.split(/\r?\n/)) {
+        const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+        if (match && !process.env[match[1]]) {
+          process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
+        }
+      }
+      break;
+    }
+  }
+}
+
 import {
   ActorType,
   AdminUnitLevel,
@@ -12,8 +36,6 @@ import {
   TransactionType,
   UserRole,
 } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
-import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
 

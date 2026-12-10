@@ -20,6 +20,7 @@ RUN npm run build:api
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ENV NODE_OPTIONS="--max-old-space-size=384"
 RUN apk add --no-cache openssl curl libc6-compat \
   && addgroup --system --gid 1001 propflow \
   && adduser --system --uid 1001 --ingroup propflow propflow
@@ -33,9 +34,9 @@ COPY --from=builder --chown=propflow:propflow /app/apps/api/prisma ./apps/api/pr
 COPY --from=builder --chown=propflow:propflow /app/apps/api/dist ./apps/api/dist
 
 USER propflow
-EXPOSE 4000
+EXPOSE 4000 10000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:4000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD sh -c 'curl -fsS http://127.0.0.1:${PORT:-4000}/health || exit 1'
 
 CMD ["node", "apps/api/dist/main.js"]

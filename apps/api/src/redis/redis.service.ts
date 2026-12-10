@@ -21,6 +21,7 @@ export class RedisService implements OnModuleDestroy {
           lazyConnect: true,
           maxRetriesPerRequest: 1,
           enableOfflineQueue: false,
+          ...(redisUrl.startsWith('rediss://') ? { tls: {} } : {}),
           retryStrategy: (times) => (times > 3 ? null : Math.min(times * 200, 1000)),
         });
 

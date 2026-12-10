@@ -10,7 +10,7 @@ export const USER_PROFILE_KEY = 'pf_user_profile';
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

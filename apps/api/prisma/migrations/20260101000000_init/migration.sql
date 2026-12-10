@@ -3,23 +3,26 @@
 -- QUY TẮC BẮT BUỘC: Toàn bộ bảng trong schema public đều mang tiếp đầu ngữ `cnbds_`
 -- ==============================================================================
 
--- 1. Required Extensions
+-- 1. Required Extensions & Supabase Search Path Compatibility
+CREATE SCHEMA IF NOT EXISTS "extensions";
+SET search_path TO public, extensions;
+
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "postgis";
 CREATE EXTENSION IF NOT EXISTS "vector";
 
--- 2. Enums
-CREATE TYPE "AdminUnitLevel" AS ENUM ('PROVINCE', 'WARD');
-CREATE TYPE "UserRole" AS ENUM ('SUPER_ADMIN', 'MANAGER', 'AGENT');
-CREATE TYPE "TransactionType" AS ENUM ('SALE', 'RENT');
-CREATE TYPE "PropertyType" AS ENUM ('TOWNHOUSE', 'LAND', 'VILLA', 'APARTMENT', 'SHOPHOUSE', 'COMMERCIAL');
-CREATE TYPE "PropertyStatus" AS ENUM ('DRAFT', 'AVAILABLE', 'RESERVED_DEPOSIT', 'SOLD_LEASED', 'OFF_MARKET');
-CREATE TYPE "PublishStatus" AS ENUM ('QUEUED', 'PUBLISHING', 'PUBLISHED', 'FAILED_RETRYABLE', 'MANUAL_EXPORT_READY');
-CREATE TYPE "AnalyticsEventType" AS ENUM ('IMPRESSION', 'VERIFIED_VIEW', 'PHONE_CLICK', 'ZALO_CLICK', 'LEAD_SUBMIT');
-CREATE TYPE "LeadTier" AS ENUM ('HOT', 'WARM', 'COLD');
-CREATE TYPE "DemandHorizon" AS ENUM ('PAST', 'PRESENT', 'FUTURE');
-CREATE TYPE "DemandStatus" AS ENUM ('ACTIVE', 'FULFILLED', 'DROPPED', 'SCHEDULED');
-CREATE TYPE "ActorType" AS ENUM ('AI_AGENT', 'HUMAN_AGENT', 'SYSTEM');
+-- 2. Enums (Idempotent for existing shared Supabase databases)
+DO $$ BEGIN CREATE TYPE "AdminUnitLevel" AS ENUM ('PROVINCE', 'WARD'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "UserRole" AS ENUM ('SUPER_ADMIN', 'MANAGER', 'AGENT'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "TransactionType" AS ENUM ('SALE', 'RENT'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "PropertyType" AS ENUM ('TOWNHOUSE', 'LAND', 'VILLA', 'APARTMENT', 'SHOPHOUSE', 'COMMERCIAL'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "PropertyStatus" AS ENUM ('DRAFT', 'AVAILABLE', 'RESERVED_DEPOSIT', 'SOLD_LEASED', 'OFF_MARKET'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "PublishStatus" AS ENUM ('QUEUED', 'PUBLISHING', 'PUBLISHED', 'FAILED_RETRYABLE', 'MANUAL_EXPORT_READY'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "AnalyticsEventType" AS ENUM ('IMPRESSION', 'VERIFIED_VIEW', 'PHONE_CLICK', 'ZALO_CLICK', 'LEAD_SUBMIT'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "LeadTier" AS ENUM ('HOT', 'WARM', 'COLD'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "DemandHorizon" AS ENUM ('PAST', 'PRESENT', 'FUTURE'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "DemandStatus" AS ENUM ('ACTIVE', 'FULFILLED', 'DROPPED', 'SCHEDULED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "ActorType" AS ENUM ('AI_AGENT', 'HUMAN_AGENT', 'SYSTEM'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- 3. Core Tables (All prefixed with `cnbds_`)
 CREATE TABLE "cnbds_admin_units" (
@@ -100,7 +103,8 @@ CREATE TABLE "cnbds_distribution_channels" (
     "is_active" BOOLEAN NOT NULL DEFAULT true,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "cnbds_distribution_channels_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "cnbds_distribution_channels_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "cnbds_distribution_channels_code_key" UNIQUE ("code")
 );
 
 CREATE TABLE "cnbds_channel_posts" (
@@ -218,8 +222,6 @@ CREATE INDEX "cnbds_properties_geom_gix" ON "cnbds_properties" USING GIST ("geom
 
 CREATE INDEX "cnbds_property_audit_logs_property_id_created_at_idx" ON "cnbds_property_audit_logs"("property_id", "created_at");
 
-CREATE UNIQUE INDEX "cnbds_distribution_channels_code_key" ON "cnbds_distribution_channels"("code");
-
 CREATE UNIQUE INDEX "cnbds_channel_posts_tracking_short_code_key" ON "cnbds_channel_posts"("tracking_short_code");
 CREATE INDEX "cnbds_channel_posts_property_id_channel_code_idx" ON "cnbds_channel_posts"("property_id", "channel_code");
 CREATE INDEX "cnbds_channel_posts_publish_status_idx" ON "cnbds_channel_posts"("publish_status");
@@ -239,7 +241,10 @@ CREATE INDEX "cnbds_knowledge_chunks_property_id_idx" ON "cnbds_knowledge_chunks
 CREATE INDEX "cnbds_knowledge_chunks_embedding_hnsw_idx" ON "cnbds_knowledge_chunks" USING hnsw ("embedding" vector_cosine_ops);
 
 -- 5. PostGIS Trigger to automatically populate geography point from lat/lng
-CREATE OR REPLACE FUNCTION cnbds_sync_property_geom() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION cnbds_sync_property_geom() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, extensions
+AS $$
 BEGIN
   IF NEW.latitude IS NOT NULL AND NEW.longitude IS NOT NULL THEN
     NEW.geom := ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326)::geography;
@@ -248,7 +253,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 CREATE TRIGGER trg_cnbds_properties_sync_geom
 BEFORE INSERT OR UPDATE OF latitude, longitude ON "cnbds_properties"
@@ -317,36 +322,8 @@ EXCEPTION
 END
 $$;
 
--- 8. Database-Level Naming Enforcement (Prevents creating future tables without `cnbds_` prefix)
--- Safely skips on managed Postgres roles lacking superuser event-trigger privileges;
--- CI/CD + `npm run verify:db-prefix` + Jest TC-07 enforce this globally across all environments.
-CREATE OR REPLACE FUNCTION cnbds_enforce_table_prefix() RETURNS event_trigger AS $$
-DECLARE
-  obj RECORD;
-  tbl_name TEXT;
-BEGIN
-  FOR obj IN SELECT * FROM pg_event_trigger_ddl_commands() WHERE object_type = 'table' AND schema_name = 'public'
-  LOOP
-    tbl_name := split_part(obj.object_identity, '.', 2);
-    tbl_name := trim(both '"' from tbl_name);
-    IF tbl_name NOT LIKE 'cnbds_%'
-       AND tbl_name <> '_prisma_migrations'
-       AND tbl_name <> 'spatial_ref_sys' THEN
-      RAISE EXCEPTION 'CNBDS Naming Policy Violation: Bảng "%" phải bắt đầu bằng tiếp đầu ngữ "cnbds_"!', tbl_name;
-    END IF;
-  END LOOP;
-END;
-$$ LANGUAGE plpgsql;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = 'trg_cnbds_enforce_table_prefix') THEN
-    CREATE EVENT TRIGGER trg_cnbds_enforce_table_prefix
-    ON ddl_command_end
-    WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS')
-    EXECUTE FUNCTION cnbds_enforce_table_prefix();
-  END IF;
-EXCEPTION
-  WHEN insufficient_privilege THEN NULL;
-END
-$$;
+-- 8. Governance Note:
+-- On shared Supabase databases hosting multiple applications, `cnbds_` prefix enforcement
+-- for PropFlow VN is enforced at repository/CI/CD/test layers (`npm run verify:db-prefix`,
+-- Jest `TC-07`, and `.agent/rules/db-table-prefix-cnbds.md`) so sibling apps sharing the
+-- same PostgreSQL database are never blocked.

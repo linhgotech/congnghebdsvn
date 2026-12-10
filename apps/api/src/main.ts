@@ -19,6 +19,12 @@ async function bootstrap() {
     rawBody: true,
   });
 
+  // Trust Reverse Proxy (Render / Nginx / Cloudflare) so rate-limit reads real client IP
+  const expressApp = app.getHttpAdapter().getInstance();
+  if (typeof expressApp?.set === 'function') {
+    expressApp.set('trust proxy', 1);
+  }
+
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
