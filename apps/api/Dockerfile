@@ -8,7 +8,7 @@ RUN apk add --no-cache openssl libc6-compat
 COPY package.json tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
-RUN npm install --workspace=@propflow/shared --workspace=@propflow/api --include-workspace-root=false
+RUN npm install --workspace=@propflow/shared --workspace=@propflow/api --include-workspace-root=false --no-audit --no-fund
 
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
@@ -21,6 +21,7 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NODE_OPTIONS="--max-old-space-size=384"
+
 RUN apk add --no-cache openssl curl libc6-compat \
   && addgroup --system --gid 1001 propflow \
   && adduser --system --uid 1001 --ingroup propflow propflow

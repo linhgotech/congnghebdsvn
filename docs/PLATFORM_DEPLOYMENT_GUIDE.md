@@ -94,8 +94,8 @@ Bạn **KHÔNG dùng Blueprint** (vì Blueprint sẽ tạo thêm Redis & Backgro
 | **Root Directory** | *(ĐỂ TRỐNG)* | **TUYỆT ĐỐI KHÔNG điền `apps/api`** vì Monorepo cần đọc `packages/shared` |
 | **Instance Type** | **`Free ($0/month)`** | 512MB RAM — đã gắn sẵn `NODE_OPTIONS=--max-old-space-size=384` chống tràn RAM |
 
-**Nếu bạn chọn Runtime = `Docker` (Khuyến nghị):**
-- **Dockerfile Path:** `./apps/api/Dockerfile`
+**Nếu bạn chọn Runtime = `Docker` (Khuyến nghị — chạy ngay với mặc định Render):**
+- **Dockerfile Path:** `./Dockerfile` *(mặc định của Render, đã có sẵn file `Dockerfile` ở thư mục gốc repo)*
 - **Docker Build Context Directory:** `.`
 - **Docker Command:** *(để trống)*
 
