@@ -170,7 +170,7 @@ Mở mục **Environment Variables**, thêm đúng 5 biến sau (tick chọn c�
 | Key | Value (Thay bằng giá trị thật của bạn) | Lưu ý |
 | :--- | :--- | :--- |
 | `NEXT_PUBLIC_API_URL` | `https://<ten-service-render>.onrender.com` | **KHÔNG có dấu `/` ở cuối** |
-| `NEXT_PUBLIC_SITE_URL` | `https://<ten-project-vercel>.vercel.app` | **KHÔNG có dấu `/` ở cuối** (sau gắn tên miền riêng thì đổi sang `https://tenmiencuaban.vn`) |
+| `NEXT_PUBLIC_SITE_URL` | `https://bds.lamthutuc.vn` | **KHÔNG có dấu `/` ở cuối** (dùng tên miền chính thức để Canonical SEO & Sitemap trỏ chuẩn) |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://<PROJECT_REF>.supabase.co` | Lấy ở Supabase ➔ Project Settings ➔ API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `eyJhbGciOi...` *(anon public key)* | Lấy ở Supabase ➔ Project Settings ➔ API |
 | `NEXT_PUBLIC_ENABLE_34_PROVINCES` | `false` | Đổi `true` khi muốn mở rộng 34 tỉnh/thành |
@@ -178,13 +178,12 @@ Mở mục **Environment Variables**, thêm đúng 5 biến sau (tick chọn c�
 Bấm **Deploy** và đợi ~2 phút để Vercel xuất bản xong bản Production.
 
 ### 3.3. Bước 3 (BẮT BUỘC): Khóa Đồng bộ 2 Chiều Vercel ↔ Render (CORS & SEO URL)
-Ngay khi Vercel deploy xong và cấp cho bạn URL chính thức (VD: `https://congnghebdsvn.vercel.app`):
+Ngay khi Vercel deploy xong và trỏ tên miền **`https://bds.lamthutuc.vn`** + **`https://congnghebdsvn.vercel.app`**:
 1. Quay lại **Render Dashboard ➔ `cnbds-propflow-api` ➔ Environment**.
 2. Sửa 2 biến:
-   - `CORS_ORIGIN` = `https://congnghebdsvn.vercel.app` *(nếu có thêm custom domain, ngăn cách bằng dấu phẩy không khoảng trắng: `https://congnghebdsvn.vercel.app,https://propflow.vn`)*
-   - `APP_BASE_URL` = `https://congnghebdsvn.vercel.app`
-3. Bấm **Save, rebuild, and deploy** (hoặc **Save Changes** để Render tự khởi động lại trong ~30 giây).
-4. Nếu domain Vercel khác với giá trị bạn nhập lúc tạo project ở Bước 3.2, quay lại Vercel cập nhật lại `NEXT_PUBLIC_SITE_URL` khớp đúng domain đó rồi bấm **Redeploy**.
+   - `CORS_ORIGIN` = `https://bds.lamthutuc.vn,https://congnghebdsvn.vercel.app` *(liệt kê cả 2 domain, cách nhau bằng dấu phẩy, không khoảng trắng, không `/` cuối)*
+   - `APP_BASE_URL` = `https://bds.lamthutuc.vn`
+3. Bấm **Save Changes** trên Render để API áp dụng CORS mới (~30 giây).
 
 ---
 
