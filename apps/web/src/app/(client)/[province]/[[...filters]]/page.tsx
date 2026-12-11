@@ -7,10 +7,8 @@ import {
   resolveGeoCategory,
 } from '@propflow/shared';
 import { fetchPropertiesServer, fetchWardsServer } from '@/lib/server-api';
-import { PropertyCard } from '@/components/client/PropertyCard';
-import { DynamicInteractiveSplitMap } from '@/components/client/DynamicClientCharts';
+import { ClientGeoListingClient } from '@/components/client/ClientGeoListingClient';
 import { AiLeadChatWidget } from '@/components/client/AiLeadChatWidget';
-import { EmptyState } from '@/components/ui/UiPrimitives';
 
 export const revalidate = 60;
 
@@ -50,8 +48,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   ].filter(Boolean);
 
   return {
-    title: titleParts.join(' tại '),
-    description: `Danh sách ${titleParts.join(' ')} pháp lý minh bạch, cập nhật giá thực tế và bản đồ tương tác trên PropFlow VN.`,
+    title: `${titleParts.join(' tại ')} — Công Nghệ Bất Động Sản`,
+    description: `Danh sách ${titleParts.join(' ')} chuẩn pháp lý, lọc theo ngày đăng và bản đồ tương tác tại hệ thống Công Nghệ Bất Động Sản - Cần Thơ & 34 Tỉnh Thành.`,
     alternates: { canonical },
   };
 }
@@ -250,31 +248,8 @@ export default async function GeoSiloListingPage({ params, searchParams }: PageP
         )}
       </div>
 
-      {/* Split View: Listings + Interactive Map */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          {properties.length === 0 ? (
-            <EmptyState
-              title="Chưa có bất động sản khớp bộ lọc hiện tại"
-              description="Hãy mở rộng khu vực lân cận tại TP. Cần Thơ hoặc để lại nhu cầu với Trợ lý AI để nhận cảnh báo ngay khi có căn mới."
-              ctaLabel="Xem toàn bộ BĐS Cần Thơ"
-              ctaHref="/can-tho"
-            />
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2">
-              {properties.map((prop, idx) => (
-                <PropertyCard key={prop.id} property={prop} priority={idx < 2} />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-5">
-          <div className="sticky top-20">
-            <DynamicInteractiveSplitMap properties={properties} />
-          </div>
-        </div>
-      </div>
+      {/* Split View: Paginated + Date-Filtered Listings & Interactive Map */}
+      <ClientGeoListingClient initialProperties={properties} />
 
       {/* SEO FAQ Block */}
       <section className="mt-12 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

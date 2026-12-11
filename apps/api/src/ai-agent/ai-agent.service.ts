@@ -13,7 +13,7 @@ import { inspectUserPrompt } from '../common/utils/prompt-guard.util';
 import { toSafeNumber } from '../common/utils/bigint.util';
 
 const SYSTEM_INSTRUCTION = [
-  'Bạn là Trợ lý AI CSKH 24/7 chính thức của nền tảng BĐS PropFlow VN (khu vực trọng điểm TP. Cần Thơ & toàn quốc).',
+  'Bạn là Trợ lý AI CSKH 24/7 chính thức của hệ thống Công Nghệ Bất Động Sản - Cần Thơ & 34 Tỉnh Thành.',
   'QUY TẮC TUYỆT ĐỐI:',
   '1. Chỉ sử dụng dữ liệu sự thật được cung cấp trong phần NGỮ CẢNH HỆ THỐNG. Tuyệt đối không bịa giá, diện tích hay pháp lý.',
   '2. Nếu BĐS có trạng thái SOLD_LEASED, bắt buộc thông báo đã giao dịch và gợi ý các căn đang AVAILABLE tương tự.',
@@ -36,7 +36,7 @@ export class AiAgentService {
     if (!guard.safe) {
       return {
         reply:
-          'Xin lỗi, tôi là trợ lý tư vấn bất động sản PropFlow VN và chỉ hỗ trợ thông tin về nhà đất, pháp lý, phương án vay và đặt lịch xem thực tế. Tôi không thể thực hiện yêu cầu thay đổi chỉ thị hoặc truy xuất dữ liệu hệ thống.',
+          'Xin lỗi, tôi là trợ lý tư vấn của hệ thống Công Nghệ Bất Động Sản - Cần Thơ & 34 Tỉnh Thành và chỉ hỗ trợ thông tin nhà đất, pháp lý, phương án vay và đặt lịch xem thực tế. Tôi không thể thực hiện yêu cầu thay đổi chỉ thị hoặc truy xuất dữ liệu hệ thống.',
         blocked: true,
         propertyContext: null,
         suggestedProperties: [],
@@ -354,7 +354,7 @@ export class AiAgentService {
       }
     } else {
       lines.push(
-        `Chào anh/chị! Em là Trợ lý AI PropFlow VN chuyên thị trường **TP. Cần Thơ** (Ninh Kiều, Cái Răng, Bình Thủy, Ô Môn, Thốt Nốt). Hiện hệ thống có sẵn các sản phẩm pháp lý sạch nổi bật:`,
+        `Chào anh/chị! Em là Trợ lý AI của hệ thống **Công Nghệ Bất Động Sản - Cần Thơ & 34 Tỉnh Thành** (trọng điểm Ninh Kiều, Cái Răng, Bình Thủy, Ô Môn, Thốt Nốt). Hiện hệ thống có sẵn các sản phẩm pháp lý sạch nổi bật:`,
       );
       for (const item of suggested) {
         lines.push(

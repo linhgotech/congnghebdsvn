@@ -1,5 +1,13 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, MapPin, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import { PropertyStatus } from '@propflow/shared';
 import {
   fetchPropertiesServer,
@@ -25,35 +33,54 @@ export default async function ClientHomePage() {
     .slice(0, 6);
 
   const quickGeoLinks = [
-    { label: 'Nhà phố Ninh Kiều', href: '/can-tho/ban-nha-pho/ninh-kieu', tag: 'Trung tâm' },
-    { label: 'Nhà phố Hưng Phú', href: '/can-tho/ban-nha-pho/hung-phu', tag: 'KDC Nam Long' },
-    { label: 'Đất nền Bình Thủy', href: '/can-tho/ban-dat-nen/binh-thuy', tag: 'Gần sân bay' },
-    { label: 'Shophouse Cái Răng', href: '/can-tho/ban-shophouse/cai-rang', tag: 'Võ Nguyên Giáp' },
-    { label: 'Nhà phố Ô Môn', href: '/can-tho/ban-nha-pho/o-mon', tag: 'KCN Trà Nóc' },
-    { label: 'Đất nền Thốt Nốt', href: '/can-tho/ban-dat-nen/thot-not', tag: 'Cầu Vàm Cống' },
+    { label: 'Nhà phố Ninh Kiều', href: '/can-tho/ban-nha-pho/ninh-kieu' },
+    { label: 'Nhà phố Hưng Phú', href: '/can-tho/ban-nha-pho/hung-phu' },
+    { label: 'Đất nền Bình Thủy', href: '/can-tho/ban-dat-nen/binh-thuy' },
+    { label: 'Shophouse Cái Răng', href: '/can-tho/ban-shophouse/cai-rang' },
+    { label: 'Nhà phố Ô Môn', href: '/can-tho/ban-nha-pho/o-mon' },
+    { label: 'Đất nền Thốt Nốt', href: '/can-tho/ban-dat-nen/thot-not' },
   ];
 
   return (
     <>
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-[#0F4C81] via-[#135A96] to-[#082C4C] pb-20 pt-14 text-white">
+      {/* Luxury 3D Emerald & 24K Gold Hero Section */}
+      <section className="lux-hero-emerald relative overflow-hidden border-b-2 border-gold/60 pb-20 pt-14 text-white">
         <div className="container-grid relative z-10">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold text-amber-200 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />
-              Phase 1 TP. Cần Thơ · Kiến trúc Geo-Silo 34 Tỉnh/Thành
+          <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+            <div className="max-w-3xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-gold-400/50 bg-white/10 px-4 py-1.5 text-xs font-bold text-gold-200 shadow-sm backdrop-blur">
+                <Sparkles className="h-3.5 w-3.5 text-gold-400" />
+                Hệ sinh thái Công Nghệ Bất Động Sản · Cần Thơ &amp; 34 Tỉnh Thành
+              </div>
+              <h1 className="mt-4 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
+                Công Nghệ Bất Động Sản{' '}
+                <span className="bg-gradient-to-r from-[#FFF3C4] via-[#F0C75E] to-[#D4A017] bg-clip-text text-transparent">
+                  Cần Thơ &amp; 34 Tỉnh Thành
+                </span>
+              </h1>
+              <p className="mt-4 text-base leading-relaxed text-emerald-50/90 sm:text-lg">
+                Nền tảng công nghệ bất động sản thế hệ mới: 100% kho nhà đất xác thực sổ hồng,
+                phân phối đa kênh thông minh, truy vết bài đăng đa nền tảng, CRM 360° 3 thời điểm
+                và Trợ lý AI tư vấn 24/7.
+              </p>
             </div>
-            <h1 className="mt-4 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
-              Tìm Bất Động Sản Chuẩn Pháp Lý Tại{' '}
-              <span className="text-amber-300">TP. Cần Thơ</span>
-            </h1>
-            <p className="mt-4 text-base leading-relaxed text-blue-100 sm:text-lg">
-              100% sản phẩm xác thực sổ hồng, cập nhật trạng thái giao dịch theo thời gian thực,
-              công cụ tính vay minh bạch và Trợ lý AI CSKH 24/7 đồng hành suốt hành trình mua bán.
-            </p>
+
+            {/* Sculpted 3D Golden Phoenix Brand Crest */}
+            <div className="hidden lg:flex lg:shrink-0">
+              <div className="lux-phoenix-crest animate-float-slow h-36 w-36 rounded-3xl p-3">
+                <Image
+                  src="/brand/logo-phoenix.png"
+                  alt="Biểu tượng Phượng Hoàng Công Nghệ Bất Động Sản"
+                  width={120}
+                  height={120}
+                  priority
+                  className="h-full w-full object-contain drop-shadow-md"
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="mt-8 text-slate-900">
+          <div className="mt-8 text-ink">
             <HeroSearchBar provinces={provinces} wards={canThoData.wards} />
           </div>
 
@@ -62,9 +89,9 @@ export default async function ClientHomePage() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white hover:text-primary"
+                className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/45 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:border-gold-200 hover:bg-gold-500 hover:text-primary-900"
               >
-                <MapPin className="h-3.5 w-3.5 text-amber-300" />
+                <MapPin className="h-3.5 w-3.5 text-gold-200" />
                 <span>{item.label}</span>
               </Link>
             ))}
@@ -72,35 +99,47 @@ export default async function ClientHomePage() {
         </div>
       </section>
 
-      {/* Trust Metrics Bar */}
-      <section className="-mt-8">
+      {/* Luxury 3D Emerald & Gold Trust Medallions */}
+      <section className="-mt-9 relative z-20">
         <div className="container-grid">
-          <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-md sm:grid-cols-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary">
+          <div className="lux-card grid gap-5 p-6 sm:grid-cols-3">
+            <div className="flex items-center gap-3.5">
+              <div className="lux-icon-3d h-12 w-12 shrink-0">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <div>
-                <p className="font-heading text-sm font-bold text-slate-900">100% Pháp lý thẩm định</p>
-                <p className="text-xs text-slate-600">Chặn đăng tin thiếu pháp lý ngay tại hệ thống</p>
+                <p className="font-heading text-sm font-extrabold text-primary-800">
+                  100% Pháp lý thẩm định
+                </p>
+                <p className="text-xs text-slate-600">
+                  Chặn đăng tin thiếu pháp lý ngay từ lõi hệ thống
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+            <div className="flex items-center gap-3.5">
+              <div className="lux-icon-3d h-12 w-12 shrink-0">
                 <TrendingUp className="h-6 w-6" />
               </div>
               <div>
-                <p className="font-heading text-sm font-bold text-slate-900">Lượt xem thực Anti-Bot</p>
-                <p className="text-xs text-slate-600">Đo lường phiên đọc thực &gt;= 5 giây trên đa kênh</p>
+                <p className="font-heading text-sm font-extrabold text-primary-800">
+                  Truy vết &amp; Đo lường thực
+                </p>
+                <p className="text-xs text-slate-600">
+                  Lọc bot &gt;= 5s &amp; quét đối chiếu bài đăng đa kênh
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+            <div className="flex items-center gap-3.5">
+              <div className="lux-icon-3d h-12 w-12 shrink-0">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <div>
-                <p className="font-heading text-sm font-bold text-slate-900">AI CSKH 24/7 Chuẩn Giá</p>
-                <p className="text-xs text-slate-600">Đồng bộ RAG tức thời khi đổi giá hoặc đã bán</p>
+                <p className="font-heading text-sm font-extrabold text-primary-800">
+                  AI CSKH 24/7 Chuẩn Giá
+                </p>
+                <p className="text-xs text-slate-600">
+                  Đồng bộ RAG tức thời khi đổi giá hoặc đã giao dịch
+                </p>
               </div>
             </div>
           </div>
@@ -112,16 +151,16 @@ export default async function ClientHomePage() {
         <div className="container-grid">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                Giỏ hàng tuyển chọn TP. Cần Thơ
+              <p className="text-xs font-extrabold uppercase tracking-wider text-gold-600">
+                Giỏ hàng tuyển chọn · Cần Thơ &amp; 34 Tỉnh Thành
               </p>
-              <h2 className="mt-1 font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
+              <h2 className="mt-1 font-heading text-2xl font-extrabold text-primary-900 sm:text-3xl">
                 Bất động sản nổi bật đang mở giao dịch
               </h2>
             </div>
             <Link
               href="/can-tho"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-extrabold text-primary hover:text-gold-600 hover:underline"
             >
               Xem toàn bộ kho BĐS Cần Thơ
               <ArrowRight className="h-4 w-4" />
@@ -143,12 +182,12 @@ export default async function ClientHomePage() {
             <DynamicCanThoPriceChart />
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5">
-            <h3 className="font-heading text-lg font-bold text-slate-900">
+          <div className="lux-card p-6 lg:col-span-5">
+            <h3 className="font-heading text-lg font-extrabold text-primary-800">
               Khám phá theo Phường/Xã trọng điểm
             </h3>
             <p className="mt-1 text-xs text-slate-600">
-              Cấu trúc URL Geo-Silo chuẩn SEO — sẵn sàng nhân bản cho 34 tỉnh/thành trên cả nước.
+              Kiến trúc SEO Geo-Silo chuẩn cho TP. Cần Thơ và sẵn sàng mở rộng đồng bộ 34 Tỉnh Thành.
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -156,10 +195,10 @@ export default async function ClientHomePage() {
                 <Link
                   key={ward.code}
                   href={`/can-tho/ban-nha-pho/${ward.slug}`}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-800 transition hover:border-primary hover:bg-blue-50 hover:text-primary"
+                  className="flex items-center justify-between rounded-xl border border-[#E5D4B3] bg-ivory px-3 py-2.5 text-xs font-bold text-ink transition hover:border-gold hover:bg-primary hover:text-white"
                 >
                   <span className="truncate">{ward.name}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-70" />
                 </Link>
               ))}
             </div>

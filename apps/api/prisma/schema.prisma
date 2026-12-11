@@ -1,5 +1,5 @@
 // ==============================================================================
-// PropFlow VN — Prisma Schema (PostgreSQL 16 + PostGIS + pgvector)
+// Công Nghệ Bất Động Sản (CNBDS) — Prisma Schema (PostgreSQL 16 + PostGIS + pgvector)
 // QUY TẮC BẮT BUỘC: 100% bảng CSDL (hiện tại & phát sinh về sau) PHẢI bắt đầu
 // bằng tiếp đầu ngữ `cnbds_` thông qua directive `@@map("cnbds_...")`.
 // Được kiểm tra tự động bởi `npm run verify:db-prefix`, Jest `TC-07` & CI/CD.
@@ -27,6 +27,19 @@ enum UserRole {
   SUPER_ADMIN
   MANAGER
   AGENT
+  MEMBER
+}
+
+enum OAuthProvider {
+  GOOGLE
+  FACEBOOK
+  ZALO
+}
+
+enum ActivityStatus {
+  SUCCESS
+  FAILED
+  BLOCKED
 }
 
 enum TransactionType {
@@ -112,21 +125,61 @@ model AdminUnit {
 }
 
 model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  passwordHash  String   @map("password_hash")
-  fullName      String   @map("full_name")
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  fullName      String    @map("full_name")
   phone         String?
-  role          UserRole @default(AGENT)
-  provinceScope String[] @default(["92"]) @map("province_scope")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  avatarUrl     String?   @map("avatar_url")
+  authProvider  String    @default("LOCAL") @map("auth_provider")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  isActive      Boolean   @default(true) @map("is_active")
+  lastLoginAt   DateTime? @map("last_login_at")
+  role          UserRole  @default(AGENT)
+  provinceScope String[]  @default(["92"]) @map("province_scope")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  assignedProperties Property[]         @relation("PropertyAgent")
-  assignedCustomers  Customer[]         @relation("CustomerAgent")
+  assignedProperties Property[]          @relation("PropertyAgent")
+  assignedCustomers  Customer[]          @relation("CustomerAgent")
   auditLogs          PropertyAuditLog[]
+  oauthAccounts      OAuthAccount[]
+  postTraceRuns      PostTraceRun[]
+  memberActivities   MemberActivityLog[]
 
   @@map("cnbds_users")
+}
+
+model OAuthAccount {
+  id                String        @id @default(uuid())
+  userId            String        @map("user_id")
+  provider          OAuthProvider
+  providerAccountId String        @map("provider_account_id")
+  email             String?
+  displayName       String?       @map("display_name")
+  avatarUrl         String?       @map("avatar_url")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("cnbds_oauth_accounts")
+}
+
+model PasswordResetOtp {
+  id        String    @id @default(uuid())
+  email     String
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  attempts  Int       @default(0)
+  ipAddress String?   @map("ip_address")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@map("cnbds_password_reset_otps")
 }
 
 model Property {
@@ -323,4 +376,77 @@ model KnowledgeChunk {
 
   @@index([propertyId])
   @@map("cnbds_knowledge_chunks")
+}
+
+model PostTraceRun {
+  id                String    @id @default(uuid())
+  sourceUrl         String    @map("source_url") @db.Text
+  sourceTitle       String?   @map("source_title")
+  sourceDescription String?   @map("source_description") @db.Text
+  sourcePriceVnd    BigInt?   @map("source_price_vnd")
+  sourceImages      String[]  @default([]) @map("source_images")
+  sourceChannel     String?   @map("source_channel")
+  sourceAuthor      String?   @map("source_author")
+  sourcePostedAt    DateTime? @map("source_posted_at")
+  totalScanned      Int       @default(0) @map("total_scanned")
+  matchesCount      Int       @default(0) @map("matches_count")
+  createdById       String?   @map("created_by_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  matches   PostTraceMatch[]
+
+  @@index([createdAt])
+  @@map("cnbds_post_trace_runs")
+}
+
+model PostTraceMatch {
+  id            String    @id @default(uuid())
+  traceRunId    String    @map("trace_run_id")
+  propertyId    String?   @map("property_id")
+  channelPostId String?   @map("channel_post_id")
+  channelCode   String    @map("channel_code")
+  postUrl       String    @map("post_url") @db.Text
+  title         String
+  priceVnd      BigInt?   @map("price_vnd")
+  priceDiffPct  Float?    @map("price_diff_pct")
+  thumbnailUrl  String?   @map("thumbnail_url")
+  authorName    String?   @map("author_name")
+  postedAt      DateTime? @map("posted_at")
+  contentScore  Int       @default(0) @map("content_score")
+  imageScore    Int       @default(0) @map("image_score")
+  priceScore    Int       @default(0) @map("price_score")
+  overallScore  Int       @default(0) @map("overall_score")
+  matchReasons  String[]  @default([]) @map("match_reasons")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  traceRun PostTraceRun @relation(fields: [traceRunId], references: [id], onDelete: Cascade)
+
+  @@index([traceRunId, overallScore])
+  @@index([channelCode, postedAt])
+  @@map("cnbds_post_trace_matches")
+}
+
+model MemberActivityLog {
+  id           String         @id @default(uuid())
+  userId       String?        @map("user_id")
+  userEmail    String?        @map("user_email")
+  userFullName String?        @map("user_full_name")
+  userRole     String?        @map("user_role")
+  action       String
+  module       String
+  targetId     String?        @map("target_id")
+  targetLabel  String?        @map("target_label")
+  ipAddress    String?        @map("ip_address")
+  userAgent    String?        @map("user_agent")
+  status       ActivityStatus @default(SUCCESS)
+  metadata     Json?
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([module, createdAt])
+  @@index([createdAt])
+  @@map("cnbds_member_activity_logs")
 }

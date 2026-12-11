@@ -16,6 +16,8 @@ import { AiAgentModule } from './ai-agent/ai-agent.module';
 import { SeoModule } from './seo/seo.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { HealthModule } from './health/health.module';
+import { ActivityLogsModule } from './activity-logs/activity-logs.module';
+import { PostTraceModule } from './post-trace/post-trace.module';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
 
@@ -59,6 +61,7 @@ const enableBullRoot =
       : []),
     PrismaModule,
     RedisModule,
+    ActivityLogsModule,
     AuthModule,
     AdminUnitsModule,
     PropertiesModule,
@@ -69,6 +72,7 @@ const enableBullRoot =
     AiAgentModule,
     SeoModule,
     WebhooksModule,
+    PostTraceModule,
     HealthModule,
   ],
   providers: [

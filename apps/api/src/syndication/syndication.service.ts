@@ -20,6 +20,7 @@ import {
   TransactionType,
 } from '@propflow/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { buildDateRangeFilter } from '../activity-logs/activity-logs.service';
 import {
   decryptAes256Gcm,
   encryptAes256Gcm,
@@ -389,47 +390,92 @@ export class SyndicationService {
     return { postId, jobId, status: PublishStatus.QUEUED };
   }
 
-  async listPosts(filters: { channelCode?: string; publishStatus?: string; propertyId?: string }) {
+  async listPosts(filters: {
+    channelCode?: string;
+    publishStatus?: string;
+    propertyId?: string;
+    search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const page = Math.max(1, filters.page || 1);
+    const limit = Math.min(100, Math.max(1, filters.limit || 10));
+    const createdAt = buildDateRangeFilter(filters.dateFrom, filters.dateTo);
+
     const where: Prisma.ChannelPostWhereInput = {
-      ...(filters.channelCode ? { channelCode: filters.channelCode } : {}),
-      ...(filters.publishStatus
+      ...(filters.channelCode && filters.channelCode !== 'ALL'
+        ? { channelCode: filters.channelCode }
+        : {}),
+      ...(filters.publishStatus && filters.publishStatus !== 'ALL'
         ? { publishStatus: filters.publishStatus as PrismaPublishStatus }
         : {}),
       ...(filters.propertyId ? { propertyId: filters.propertyId } : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(filters.search
+        ? {
+            OR: [
+              { trackingShortCode: { contains: filters.search.trim(), mode: 'insensitive' } },
+              {
+                property: {
+                  title: { contains: filters.search.trim(), mode: 'insensitive' },
+                },
+              },
+              {
+                property: {
+                  code: { contains: filters.search.trim(), mode: 'insensitive' },
+                },
+              },
+            ],
+          }
+        : {}),
     };
 
-    const posts = await this.prisma.channelPost.findMany({
-      where,
-      include: {
-        property: { select: { code: true, title: true, slug: true, status: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
+    const [total, posts] = await Promise.all([
+      this.prisma.channelPost.count({ where }),
+      this.prisma.channelPost.findMany({
+        where,
+        include: {
+          property: { select: { code: true, title: true, slug: true, status: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
 
-    return posts.map((p) => ({
-      id: p.id,
-      propertyId: p.propertyId,
-      propertyCode: p.property?.code,
-      propertyTitle: p.property?.title,
-      propertySlug: p.property?.slug,
-      channelCode: p.channelCode as ChannelCode,
-      externalPostId: p.externalPostId,
-      externalUrl: p.externalUrl,
-      trackingShortCode: p.trackingShortCode,
-      utmParams: p.utmParams,
-      publishStatus: p.publishStatus as PublishStatus,
-      customContent: p.customContent,
-      exportPackage: p.exportPackage,
-      rawViews: p.rawViews,
-      verifiedViews: p.verifiedViews,
-      phoneClicks: p.phoneClicks,
-      leadCount: p.leadCount,
-      publishedAt: p.publishedAt?.toISOString() ?? null,
-      errorMessage: p.errorMessage,
-      createdAt: p.createdAt.toISOString(),
-      updatedAt: p.updatedAt.toISOString(),
-    }));
+    return {
+      __envelopeMeta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+      data: posts.map((p) => ({
+        id: p.id,
+        propertyId: p.propertyId,
+        propertyCode: p.property?.code,
+        propertyTitle: p.property?.title,
+        propertySlug: p.property?.slug,
+        channelCode: p.channelCode as ChannelCode,
+        externalPostId: p.externalPostId,
+        externalUrl: p.externalUrl,
+        trackingShortCode: p.trackingShortCode,
+        utmParams: p.utmParams,
+        publishStatus: p.publishStatus as PublishStatus,
+        customContent: p.customContent,
+        exportPackage: p.exportPackage,
+        rawViews: p.rawViews,
+        verifiedViews: p.verifiedViews,
+        phoneClicks: p.phoneClicks,
+        leadCount: p.leadCount,
+        publishedAt: p.publishedAt?.toISOString() ?? null,
+        errorMessage: p.errorMessage,
+        createdAt: p.createdAt.toISOString(),
+        updatedAt: p.updatedAt.toISOString(),
+      })),
+    };
   }
 
   async listChannels() {

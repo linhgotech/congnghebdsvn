@@ -1,10 +1,12 @@
 import {
+  ActivityStatus,
   ActorType,
   AdminUnitLevel,
   ChannelCode,
   DemandHorizon,
   DemandStatus,
   LeadTier,
+  OAuthProvider,
   PropertyStatus,
   PropertyType,
   PublishStatus,
@@ -39,8 +41,87 @@ export interface UserProfileDto {
   id: string;
   email: string;
   fullName: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  authProvider?: string;
   role: UserRole;
   provinceScope: string[];
+}
+
+export interface PaginationMetaDto {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface CaptchaChallengeDto {
+  captchaToken: string;
+  svgDataUri: string;
+  expiresInSeconds: number;
+}
+
+export interface PostTraceMatchDto {
+  id: string;
+  traceRunId: string;
+  propertyId: string | null;
+  channelPostId: string | null;
+  channelCode: string;
+  postUrl: string;
+  title: string;
+  priceVnd: number | null;
+  priceDiffPct: number | null;
+  thumbnailUrl: string | null;
+  authorName: string | null;
+  postedAt: string | null;
+  contentScore: number;
+  imageScore: number;
+  priceScore: number;
+  overallScore: number;
+  matchReasons: string[];
+  createdAt: string;
+}
+
+export interface PostTraceRunDto {
+  id: string;
+  sourceUrl: string;
+  sourceTitle: string | null;
+  sourceDescription: string | null;
+  sourcePriceVnd: number | null;
+  sourceImages: string[];
+  sourceChannel: string | null;
+  sourceAuthor: string | null;
+  sourcePostedAt: string | null;
+  totalScanned: number;
+  matchesCount: number;
+  createdById: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+  matches?: PostTraceMatchDto[];
+}
+
+export interface MemberActivityLogDto {
+  id: string;
+  userId: string | null;
+  userEmail: string | null;
+  userFullName: string | null;
+  userRole: string | null;
+  action: string;
+  module: string;
+  targetId: string | null;
+  targetLabel: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  status: ActivityStatus;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface OAuthProviderStatusDto {
+  provider: OAuthProvider;
+  label: string;
+  configured: boolean;
+  authUrl: string;
 }
 
 export interface PropertyAuditLogDto {

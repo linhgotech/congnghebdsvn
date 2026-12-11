@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ActivityStatus,
   AnalyticsEventType,
   ChannelCode,
   DemandHorizon,
@@ -8,15 +9,79 @@ import {
   PropertyType,
   TransactionType,
 } from './enums';
-import { VN_PHONE_REGEX } from './constants';
+import { GMAIL_REGEX, VN_PHONE_REGEX } from './constants';
 
 export const LoginSchema = z.object({
-  email: z.string().email('Email không đúng định dạng'),
+  email: z.string().trim().email('Email không đúng định dạng'),
   password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+  captchaToken: z.string().optional(),
+  captchaAnswer: z.string().optional(),
 });
+
+export const RegisterGmailSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Họ và tên tối thiểu 2 ký tự').max(100),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(GMAIL_REGEX, 'Vui lòng sử dụng địa chỉ Gmail hợp lệ (@gmail.com)'),
+    phone: z
+      .string()
+      .trim()
+      .regex(VN_PHONE_REGEX, 'Số điện thoại Việt Nam phải gồm 10 chữ số bắt đầu bằng 0')
+      .optional()
+      .or(z.literal('')),
+    password: z
+      .string()
+      .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+      .regex(/[A-Za-z]/, 'Mật khẩu phải có ít nhất 1 chữ cái')
+      .regex(/\d/, 'Mật khẩu phải có ít nhất 1 chữ số'),
+    confirmPassword: z.string().min(8, 'Vui lòng xác nhận mật khẩu'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['confirmPassword'],
+  });
+
+export const ForgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(GMAIL_REGEX, 'Vui lòng nhập đúng địa chỉ Gmail (@gmail.com) để nhận mã OTP'),
+  captchaToken: z.string().optional(),
+  captchaAnswer: z.string().optional(),
+});
+
+export const ResetPasswordOtpSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email('Email không hợp lệ'),
+    otp: z.string().trim().regex(/^\d{6}$/, 'Mã OTP gồm đúng 6 chữ số'),
+    newPassword: z
+      .string()
+      .min(8, 'Mật khẩu mới tối thiểu 8 ký tự')
+      .regex(/[A-Za-z]/, 'Mật khẩu phải có ít nhất 1 chữ cái')
+      .regex(/\d/, 'Mật khẩu phải có ít nhất 1 chữ số'),
+    confirmPassword: z.string().min(8, 'Vui lòng xác nhận mật khẩu mới'),
+    captchaToken: z.string().optional(),
+    captchaAnswer: z.string().optional(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['confirmPassword'],
+  });
 
 export const RefreshTokenSchema = z.object({
   refreshToken: z.string().min(10, 'Refresh token không hợp lệ').optional(),
+});
+
+export const DateRangePaginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
+  search: z.string().max(150).optional(),
 });
 
 export const CreatePropertySchema = z.object({
@@ -67,10 +132,12 @@ export const PropertyFilterSchema = z.object({
   priceMax: z.coerce.number().positive().optional(),
   areaMin: z.coerce.number().nonnegative().optional(),
   areaMax: z.coerce.number().positive().optional(),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
   search: z.string().max(120).optional(),
   sort: z.enum(['newest', 'price_asc', 'price_desc', 'area_desc']).optional().default('newest'),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
 });
 
 export const BatchPublishSchema = z.object({
@@ -162,7 +229,34 @@ export const AiChatRequestSchema = z.object({
     .default([]),
 });
 
+export const PostTraceScanSchema = z.object({
+  sourceUrl: z
+    .string()
+    .trim()
+    .url('Vui lòng nhập đúng định dạng đường dẫn (URL bắt đầu bằng http:// hoặc https://)'),
+  fallbackTitle: z.string().trim().max(240).optional(),
+  fallbackDescription: z.string().trim().max(4000).optional(),
+  fallbackPriceVnd: z.coerce.number().positive().optional().nullable(),
+  fallbackImages: z.array(z.string().url()).max(10).optional().default([]),
+  minSimilarity: z.coerce.number().int().min(10).max(100).optional().default(25),
+});
+
+export const ActivityLogFilterSchema = z.object({
+  userId: z.string().optional(),
+  module: z.string().optional(),
+  action: z.string().optional(),
+  status: z.nativeEnum(ActivityStatus).optional(),
+  search: z.string().max(150).optional(),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
 export type LoginInput = z.infer<typeof LoginSchema>;
+export type RegisterGmailInput = z.infer<typeof RegisterGmailSchema>;
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
+export type ResetPasswordOtpInput = z.infer<typeof ResetPasswordOtpSchema>;
 export type CreatePropertyInput = z.infer<typeof CreatePropertySchema>;
 export type UpdatePropertyInput = z.infer<typeof UpdatePropertySchema>;
 export type UpdatePropertyStatusInput = z.infer<typeof UpdatePropertyStatusSchema>;
@@ -174,3 +268,5 @@ export type CaptureLeadInput = z.infer<typeof CaptureLeadSchema>;
 export type CreateCustomerDemandInput = z.infer<typeof CreateCustomerDemandSchema>;
 export type UpdateCustomerDemandInput = z.infer<typeof UpdateCustomerDemandSchema>;
 export type AiChatRequestInput = z.infer<typeof AiChatRequestSchema>;
+export type PostTraceScanInput = z.infer<typeof PostTraceScanSchema>;
+export type ActivityLogFilterInput = z.infer<typeof ActivityLogFilterSchema>;

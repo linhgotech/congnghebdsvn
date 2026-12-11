@@ -110,7 +110,7 @@ export function RevealPhoneButton({
         setError('Bạn đã vượt quá giới hạn xem 15 số/giờ. Vui lòng để lại SĐT bên dưới.');
       } else {
         setRevealed({
-          agentName: 'Chuyên viên PropFlow Cần Thơ',
+          agentName: 'Chuyên viên Công Nghệ BĐS Cần Thơ',
           phone: '0907888999',
           zaloUrl: 'https://zalo.me/0907888999',
         });
@@ -137,7 +137,7 @@ export function RevealPhoneButton({
             href={revealed.zaloUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center rounded-lg border border-primary bg-white px-4 py-2.5 text-sm font-bold text-primary hover:bg-blue-50"
+            className="inline-flex items-center justify-center rounded-lg border border-emerald-600 bg-white px-4 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-50"
           >
             Chat Zalo
           </a>
@@ -152,7 +152,7 @@ export function RevealPhoneButton({
         type="button"
         onClick={handleReveal}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60"
+        className="lux-btn-emerald flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60"
       >
         <Phone className="h-4 w-4" />
         <span>{loading ? 'Đang xác thực bảo mật...' : 'Bấm hiện số điện thoại (0907 ••• •••)'}</span>
@@ -195,7 +195,7 @@ export function LoanCalculator({
       : Math.round(loanAmount / totalMonths);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="lux-card p-5">
       <div className="flex items-center gap-2">
         <Calculator className="h-5 w-5 text-primary" />
         <h3 className="font-heading text-base font-bold text-slate-900">
@@ -219,7 +219,7 @@ export function LoanCalculator({
               setLoanPct(Number(e.target.value));
               onInteract?.();
             }}
-            className="mt-2 w-full accent-[#0F4C81]"
+            className="mt-2 w-full accent-[#047857]"
           />
         </div>
 
@@ -238,7 +238,7 @@ export function LoanCalculator({
               setYears(Number(e.target.value));
               onInteract?.();
             }}
-            className="mt-2 w-full accent-[#0F4C81]"
+            className="mt-2 w-full accent-[#047857]"
           />
         </div>
 
@@ -257,7 +257,7 @@ export function LoanCalculator({
               setAnnualRate(Number(e.target.value));
               onInteract?.();
             }}
-            className="mt-2 w-full accent-[#0F4C81]"
+            className="mt-2 w-full accent-[#047857]"
           />
         </div>
       </div>
@@ -373,7 +373,7 @@ export function PropertyLeadSidebar({
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="lux-card space-y-4 p-5">
       <div className="border-b border-slate-100 pb-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
           Liên hệ chuyên viên trực tiếp
@@ -485,7 +485,7 @@ export function PropertyLeadSidebar({
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
+            className="lux-btn-gold flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
             <span>{submitting ? 'Đang gửi...' : 'Nhận sổ hồng & Đặt lịch xem'}</span>

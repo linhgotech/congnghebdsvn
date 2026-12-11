@@ -48,8 +48,22 @@ export class SyndicationController {
     @Query('channelCode') channelCode?: string,
     @Query('publishStatus') publishStatus?: string,
     @Query('propertyId') propertyId?: string,
+    @Query('search') search?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.syndicationService.listPosts({ channelCode, publishStatus, propertyId });
+    return this.syndicationService.listPosts({
+      channelCode,
+      publishStatus,
+      propertyId,
+      search,
+      dateFrom,
+      dateTo,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 10,
+    });
   }
 
   @Roles(UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.AGENT)

@@ -32,9 +32,9 @@ export function PropertyCard({
   return (
     <Link
       href={`/bds/${property.slug}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+      className="lux-card lux-card-hover group flex flex-col overflow-hidden"
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-ivory-200">
         <Image
           src={coverImage}
           alt={property.title}
@@ -44,25 +44,28 @@ export function PropertyCard({
           className={`object-cover transition duration-300 group-hover:scale-105 ${isSold ? 'grayscale-[40%]' : ''}`}
         />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          <StatusBadge variant="primary" className="bg-white/95 backdrop-blur">
+          <StatusBadge
+            variant="primary"
+            className="border-gold/60 bg-white/95 text-primary-800 backdrop-blur"
+          >
             {PROPERTY_TYPE_LABELS[property.propertyType]}
           </StatusBadge>
           {isSold && (
-            <StatusBadge variant="danger" className="bg-red-600 text-white border-red-700">
+            <StatusBadge variant="danger" className="border-red-700 bg-red-600 text-white">
               {PROPERTY_STATUS_LABELS[PropertyStatus.SOLD_LEASED]}
             </StatusBadge>
           )}
           {isReserved && (
-            <StatusBadge variant="warning" className="bg-amber-500 text-white border-amber-600">
+            <StatusBadge variant="warning" className="border-gold-700 bg-gold-600 text-white">
               Đã nhận cọc
             </StatusBadge>
           )}
         </div>
-        <div className="absolute bottom-3 left-3 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">
+        <div className="absolute bottom-3 left-3 rounded-lg border border-gold/50 bg-primary-900/85 px-2.5 py-1 text-xs font-extrabold text-gold-200 backdrop-blur">
           {property.code}
         </div>
         {property.metrics && (
-          <div className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-xs font-semibold text-slate-700 backdrop-blur tabular-nums">
+          <div className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-white/92 px-2 py-1 text-xs font-bold text-primary-800 backdrop-blur tabular-nums">
             <Eye className="h-3.5 w-3.5 text-primary" />
             {property.metrics.verifiedViews.toLocaleString('vi-VN')}
           </div>
@@ -70,41 +73,41 @@ export function PropertyCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-2 font-heading text-base font-bold text-slate-900 group-hover:text-primary">
+        <h3 className="line-clamp-2 font-heading text-base font-extrabold text-ink group-hover:text-primary">
           {property.title}
         </h3>
 
-        <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-slate-600">
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+        <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-slate-600">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-gold-600" />
           <span className="truncate">
             {property.wardName || property.wardCode}, {property.provinceName || 'TP. Cần Thơ'}
           </span>
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
           <span className="inline-flex items-center gap-1 tabular-nums">
-            <Maximize2 className="h-3.5 w-3.5 text-slate-400" />
+            <Maximize2 className="h-3.5 w-3.5 text-primary" />
             {property.areaM2} m²
           </span>
           {property.bedrooms !== null && (
             <span className="inline-flex items-center gap-1 tabular-nums">
-              <BedDouble className="h-3.5 w-3.5 text-slate-400" />
+              <BedDouble className="h-3.5 w-3.5 text-primary" />
               {property.bedrooms} PN
             </span>
           )}
           {property.legalStatus && (
             <span className="inline-flex items-center gap-1 text-emerald-700">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span className="truncate max-w-[140px]">{property.legalStatus}</span>
+              <span className="max-w-[140px] truncate">{property.legalStatus}</span>
             </span>
           )}
         </div>
 
-        <div className="mt-auto flex items-baseline justify-between border-t border-slate-100 pt-3">
+        <div className="mt-auto flex items-baseline justify-between border-t border-[#EFE5D1] pt-3">
           <span className="font-heading text-lg font-extrabold text-primary tabular-nums">
             {formatVndPrice(property.priceVnd, property.transactionType)}
           </span>
-          <span className="text-xs font-semibold text-amber-700 group-hover:underline">
+          <span className="text-xs font-extrabold text-gold-600 group-hover:underline">
             Xem chi tiết →
           </span>
         </div>

@@ -20,6 +20,7 @@ import {
 } from '@propflow/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { toNullableNumber, toSafeNumber } from '../common/utils/bigint.util';
+import { buildDateRangeFilter } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class LeadsService {
@@ -302,21 +303,33 @@ export class LeadsService {
     horizon?: string;
     search?: string;
     provinceCode?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
   }) {
+    const page = Math.max(1, filters.page || 1);
+    const limit = Math.min(100, Math.max(1, filters.limit || 10));
     const where: Prisma.CustomerWhereInput = {};
-    if (filters.tier) {
+    if (filters.tier && filters.tier !== 'ALL') {
       where.leadTier = filters.tier as PrismaLeadTier;
     }
-    if (filters.horizon) {
+    if (filters.horizon && filters.horizon !== 'ALL') {
       where.demands = { some: { horizon: filters.horizon as PrismaDemandHorizon } };
     }
     if (filters.provinceCode && filters.provinceCode !== 'ALL') {
       where.demands = {
         some: {
           provinceCode: filters.provinceCode,
-          ...(filters.horizon ? { horizon: filters.horizon as PrismaDemandHorizon } : {}),
+          ...(filters.horizon && filters.horizon !== 'ALL'
+            ? { horizon: filters.horizon as PrismaDemandHorizon }
+            : {}),
         },
       };
+    }
+    const createdAt = buildDateRangeFilter(filters.dateFrom, filters.dateTo);
+    if (createdAt) {
+      where.createdAt = createdAt;
     }
     if (filters.search) {
       const q = filters.search.trim();
@@ -327,18 +340,30 @@ export class LeadsService {
       ];
     }
 
-    const customers = await this.prisma.customer.findMany({
-      where,
-      include: {
-        assignedAgent: { select: { fullName: true } },
-        demands: { orderBy: { createdAt: 'desc' } },
-        activities: { orderBy: { createdAt: 'desc' }, take: 5 },
-      },
-      orderBy: [{ leadScore: 'desc' }, { updatedAt: 'desc' }],
-      take: 100,
-    });
+    const [total, customers] = await Promise.all([
+      this.prisma.customer.count({ where }),
+      this.prisma.customer.findMany({
+        where,
+        include: {
+          assignedAgent: { select: { fullName: true } },
+          demands: { orderBy: { createdAt: 'desc' } },
+          activities: { orderBy: { createdAt: 'desc' }, take: 5 },
+        },
+        orderBy: [{ leadScore: 'desc' }, { updatedAt: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
 
-    return customers.map((c) => this.serializeCustomer360(c));
+    return {
+      __envelopeMeta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+      data: customers.map((c) => this.serializeCustomer360(c)),
+    };
   }
 
   async getCustomer360(id: string) {

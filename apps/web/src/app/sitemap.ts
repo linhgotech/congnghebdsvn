@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { GEO_CATEGORIES, PropertyStatus } from '@propflow/shared';
 import { FALLBACK_CAN_THO_WARDS, FALLBACK_PROPERTIES } from '@/lib/fallback-data';
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://propflow.vn').replace(/\/+$/, '');
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://bds.lamthutuc.vn').replace(/\/+$/, '');
 const API_URL = (
   process.env.API_INTERNAL_URL ||
   process.env.NEXT_PUBLIC_API_URL ||

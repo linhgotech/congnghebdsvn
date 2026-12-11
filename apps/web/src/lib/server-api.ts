@@ -16,7 +16,7 @@ const SERVER_API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   'http://localhost:4000';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://propflow.vn';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://bds.lamthutuc.vn';
 
 async function fetchApiJson<T>(path: string, revalidate = 60): Promise<T | null> {
   try {
@@ -132,7 +132,7 @@ export async function fetchPropertyBySlugServer(
       schemaAvailability: isSold
         ? 'https://schema.org/SoldOut'
         : 'https://schema.org/InStock',
-      title: `${found.title} | PropFlow VN`,
+      title: `${found.title} | Công Nghệ Bất Động Sản`,
       description: found.description.slice(0, 160),
     },
   };

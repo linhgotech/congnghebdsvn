@@ -7,7 +7,6 @@ import {
   ExternalLink,
   History,
   Plus,
-  Search,
   ShieldAlert,
   ShieldCheck,
   X,
@@ -34,6 +33,7 @@ import {
   StatusBadge,
   TableSkeleton,
 } from '@/components/ui/UiPrimitives';
+import { ListFilterBar, PaginationBar } from '@/components/ui/DataTableControls';
 
 const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: 'ALL', label: 'Tất cả' },
@@ -44,13 +44,26 @@ const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: PropertyStatus.OFF_MARKET, label: 'Ngừng giao dịch' },
 ];
 
+interface PaginatedMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export default function AdminInventoryPage() {
   const { provinceScope } = useAdminContext();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [propertyTypeFilter, setPropertyTypeFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'form' | 'audit'>('form');
   const [editingProperty, setEditingProperty] = useState<PropertyDto | null>(null);
@@ -73,31 +86,73 @@ export default function AdminInventoryPage() {
     addressDetail: '',
   });
 
-  const { data: properties = [], isLoading } = useQuery<PropertyDto[]>({
-    queryKey: ['properties', provinceScope, statusFilter, search],
+  const { data: queryResult, isLoading } = useQuery<{
+    items: PropertyDto[];
+    meta: PaginatedMeta;
+  }>({
+    queryKey: [
+      'properties',
+      provinceScope,
+      statusFilter,
+      propertyTypeFilter,
+      search,
+      dateFrom,
+      dateTo,
+      page,
+      pageSize,
+    ],
     queryFn: async () => {
       try {
         const params = new URLSearchParams({
           includeAllStatuses: 'true',
-          limit: '100',
+          page: String(page),
+          limit: String(pageSize),
           ...(provinceScope !== 'ALL' ? { provinceCode: provinceScope } : {}),
           ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+          ...(propertyTypeFilter ? { propertyType: propertyTypeFilter } : {}),
           ...(search.trim() ? { search: search.trim() } : {}),
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
         });
         const res = await apiClient.get(`/api/v1/properties?${params.toString()}`);
-        if (Array.isArray(res.data?.data)) return res.data.data as PropertyDto[];
+        if (Array.isArray(res.data?.data)) {
+          const items = res.data.data as PropertyDto[];
+          const meta: PaginatedMeta = res.data?.meta || {
+            total: items.length,
+            page,
+            limit: pageSize,
+            totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
+          };
+          return { items, meta };
+        }
       } catch {
         // Fallback preview data
       }
-      return FALLBACK_PROPERTIES.filter((p) => {
+
+      const filtered = FALLBACK_PROPERTIES.filter((p) => {
         if (statusFilter !== 'ALL' && p.status !== statusFilter) return false;
+        if (propertyTypeFilter && p.propertyType !== propertyTypeFilter) return false;
         if (search.trim() && !`${p.code} ${p.title}`.toLowerCase().includes(search.toLowerCase())) {
           return false;
         }
+        if (dateFrom && p.createdAt < dateFrom) return false;
+        if (dateTo && p.createdAt.slice(0, 10) > dateTo) return false;
         return true;
       });
+      return {
+        items: filtered.slice((page - 1) * pageSize, page * pageSize),
+        meta: {
+          total: filtered.length,
+          page,
+          limit: pageSize,
+          totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
+        },
+      };
     },
   });
+
+  const properties = queryResult?.items ?? [];
+  const meta = queryResult?.meta ?? { total: 0, page, limit: pageSize, totalPages: 1 };
 
   const openCreateDrawer = () => {
     setEditingProperty(null);
@@ -261,53 +316,89 @@ export default function AdminInventoryPage() {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
+          <p className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+            Công Nghệ Bất Động Sản · Quản trị Kho hàng
+          </p>
           <h1 className="font-heading text-2xl font-extrabold text-slate-900">
-            Kho BĐS & Vòng đời Trạng thái
+            Kho BĐS &amp; Vòng đời Trạng thái
           </h1>
           <p className="text-sm text-slate-600">
-            Kiểm soát chặt DRAFT → AVAILABLE → RESERVED_DEPOSIT → SOLD_LEASED → OFF_MARKET kèm Audit Log.
+            Kiểm soát chặt DRAFT → AVAILABLE → RESERVED_DEPOSIT → SOLD_LEASED → OFF_MARKET kèm Audit
+            Log.
           </p>
         </div>
         <button
           type="button"
           onClick={openCreateDrawer}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-700"
+          className="lux-btn-emerald inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"
         >
           <Plus className="h-4 w-4" />
           Thêm BĐS mới
         </button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => setStatusFilter(f.value)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                statusFilter === f.value
-                  ? 'bg-primary text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+      {/* Universal Filter Bar (Status + Type + Search + Date Range) */}
+      <ListFilterBar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm theo mã BĐS, tên KDC, địa chỉ..."
+        dateFrom={dateFrom}
+        onDateFromChange={(val) => {
+          setDateFrom(val);
+          setPage(1);
+        }}
+        dateTo={dateTo}
+        onDateToChange={(val) => {
+          setDateTo(val);
+          setPage(1);
+        }}
+        onReset={() => {
+          setStatusFilter('ALL');
+          setPropertyTypeFilter('');
+          setSearch('');
+          setDateFrom('');
+          setDateTo('');
+          setPage(1);
+        }}
+      >
+        {STATUS_FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            onClick={() => {
+              setStatusFilter(f.value);
+              setPage(1);
+            }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              statusFilter === f.value
+                ? 'bg-emerald-700 text-white shadow-sm'
+                : 'border border-amber-200 bg-[#FAF7F2] text-slate-700 hover:border-emerald-500 hover:text-emerald-800'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
 
-        <div className="relative w-full md:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo mã BĐS, tên KDC..."
-            className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-xs focus:border-primary focus:outline-none"
-          />
-        </div>
-      </div>
+        <select
+          aria-label="Lọc loại hình BĐS"
+          value={propertyTypeFilter}
+          onChange={(e) => {
+            setPropertyTypeFilter(e.target.value);
+            setPage(1);
+          }}
+          className="lux-input rounded-xl px-3 py-1.5 text-xs font-semibold"
+        >
+          <option value="">Tất cả loại hình</option>
+          {Object.entries(PROPERTY_TYPE_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </ListFilterBar>
 
       {/* High-Density Inventory Table */}
       {isLoading ? (
@@ -315,48 +406,49 @@ export default function AdminInventoryPage() {
       ) : properties.length === 0 ? (
         <EmptyState
           title="Không tìm thấy bất động sản nào"
-          description="Thử chọn bộ lọc trạng thái khác hoặc thêm sản phẩm mới vào kho TP. Cần Thơ."
+          description="Thử chọn bộ lọc trạng thái/khoảng ngày khác hoặc thêm sản phẩm mới vào kho TP. Cần Thơ."
           ctaLabel="Thêm BĐS mới"
           onCtaClick={openCreateDrawer}
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="lux-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <thead className="border-b border-amber-200/80 bg-[#FAF7F2] text-slate-600">
                 <tr>
                   <th className="px-4 py-3 font-bold">Mã / Sản phẩm</th>
                   <th className="px-4 py-3 font-bold">Khu vực</th>
-                  <th className="px-4 py-3 font-bold text-right">Giá / DT</th>
+                  <th className="px-4 py-3 text-right font-bold">Giá / DT</th>
                   <th className="px-4 py-3 font-bold">Pháp lý</th>
                   <th className="px-4 py-3 font-bold">Trạng thái vòng đời</th>
-                  <th className="px-4 py-3 font-bold text-right">View thực / Lead</th>
-                  <th className="px-4 py-3 font-bold text-right">Thao tác</th>
+                  <th className="px-4 py-3 text-right font-bold">View thực / Lead</th>
+                  <th className="px-4 py-3 text-right font-bold">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {properties.map((prop) => {
                   const allowedNext = ALLOWED_PROPERTY_STATUS_TRANSITIONS[prop.status] || [];
                   return (
-                    <tr key={prop.id} className="hover:bg-slate-50">
+                    <tr key={prop.id} className="hover:bg-[#FAF7F2]/70">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
+                          <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">
                             {prop.code}
                           </span>
-                          <span className="font-bold text-slate-900 line-clamp-1 max-w-xs">
+                          <span className="line-clamp-1 max-w-xs font-bold text-slate-900">
                             {prop.title}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-slate-500">
-                          {PROPERTY_TYPE_LABELS[prop.propertyType]}
+                          {PROPERTY_TYPE_LABELS[prop.propertyType]} ·{' '}
+                          {new Date(prop.createdAt).toLocaleDateString('vi-VN')}
                         </p>
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-700">
                         {prop.wardName || prop.wardCode}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
-                        <p className="font-extrabold text-primary">
+                        <p className="font-extrabold text-emerald-800">
                           {formatVndPrice(prop.priceVnd, prop.transactionType)}
                         </p>
                         <p className="text-[11px] text-slate-500">{prop.areaM2} m²</p>
@@ -385,7 +477,7 @@ export default function AdminInventoryPage() {
                             onChange={(e) =>
                               handleQuickStatus(prop, e.target.value as PropertyStatus)
                             }
-                            className="mt-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                            className="mt-1 rounded border border-amber-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
                           >
                             <option value={prop.status}>Chuyển nhanh...</option>
                             {allowedNext.map((st) => (
@@ -409,7 +501,7 @@ export default function AdminInventoryPage() {
                           <button
                             type="button"
                             onClick={() => openEditDrawer(prop, 'form')}
-                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700 hover:border-primary hover:text-primary"
+                            className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 hover:border-emerald-600 hover:bg-emerald-50"
                           >
                             Sửa
                           </button>
@@ -417,7 +509,7 @@ export default function AdminInventoryPage() {
                             type="button"
                             onClick={() => openEditDrawer(prop, 'audit')}
                             title="Xem Audit Log"
-                            className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:border-primary hover:text-primary"
+                            className="rounded-lg border border-amber-200 p-1.5 text-slate-600 hover:border-emerald-600 hover:text-emerald-800"
                           >
                             <History className="h-3.5 w-3.5" />
                           </button>
@@ -425,7 +517,7 @@ export default function AdminInventoryPage() {
                             href={`/bds/${prop.slug}`}
                             target="_blank"
                             title="Mở trang SEO"
-                            className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:border-primary hover:text-primary"
+                            className="rounded-lg border border-amber-200 p-1.5 text-slate-600 hover:border-emerald-600 hover:text-emerald-800"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Link>
@@ -437,41 +529,53 @@ export default function AdminInventoryPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginationBar
+            page={meta.page}
+            totalPages={meta.totalPages}
+            total={meta.total}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
         </div>
       )}
 
       {/* Slide-over Drawer (Create / Edit + Audit Log) */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-xs">
           <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-amber-200 bg-[#064E3B] px-6 py-4 text-white">
               <div>
-                <h2 className="font-heading text-lg font-bold text-slate-900">
+                <h2 className="font-heading text-lg font-bold">
                   {editingProperty
                     ? `Chỉnh sửa ${editingProperty.code}`
                     : 'Thêm bất động sản mới vào kho'}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-emerald-100">
                   Tự động ghi Audit Log và đồng bộ dữ liệu AI RAG `cnbds_knowledge_chunks`.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-amber-200 hover:bg-white/10"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {editingProperty && (
-              <div className="flex border-b border-slate-200 px-6">
+              <div className="flex border-b border-amber-200/70 bg-[#FAF7F2] px-6">
                 <button
                   type="button"
                   onClick={() => setDrawerTab('form')}
                   className={`border-b-2 px-4 py-2.5 text-xs font-bold ${
                     drawerTab === 'form'
-                      ? 'border-primary text-primary'
+                      ? 'border-emerald-700 text-emerald-800'
                       : 'border-transparent text-slate-500'
                   }`}
                 >
@@ -482,7 +586,7 @@ export default function AdminInventoryPage() {
                   onClick={() => setDrawerTab('audit')}
                   className={`border-b-2 px-4 py-2.5 text-xs font-bold ${
                     drawerTab === 'audit'
-                      ? 'border-primary text-primary'
+                      ? 'border-emerald-700 text-emerald-800'
                       : 'border-transparent text-slate-500'
                   }`}
                 >
@@ -498,16 +602,18 @@ export default function AdminInventoryPage() {
                     editingProperty.auditLogs.map((log) => (
                       <div
                         key={log.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
+                        className="rounded-xl border border-amber-200/80 bg-[#FAF7F2] p-3.5 text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-primary">Trường: {log.fieldName}</span>
+                          <span className="font-bold text-emerald-800">Trường: {log.fieldName}</span>
                           <span className="text-[11px] text-slate-500 tabular-nums">
                             {new Date(log.createdAt).toLocaleString('vi-VN')}
                           </span>
                         </div>
                         <p className="mt-1 text-slate-700">
-                          <span className="line-through text-slate-400">{log.oldValue || '(trống)'}</span>{' '}
+                          <span className="text-slate-400 line-through">
+                            {log.oldValue || '(trống)'}
+                          </span>{' '}
                           → <strong className="text-slate-900">{log.newValue}</strong>
                         </p>
                         {log.changedByName && (
@@ -519,7 +625,8 @@ export default function AdminInventoryPage() {
                     ))
                   ) : (
                     <p className="text-xs text-slate-500">
-                      Chưa có lịch sử chỉnh sửa hoặc bạn cần đăng nhập quản trị để tải Audit Log trực tiếp.
+                      Chưa có lịch sử chỉnh sửa hoặc bạn cần đăng nhập quản trị để tải Audit Log trực
+                      tiếp.
                     </p>
                   )}
                 </div>
@@ -533,16 +640,18 @@ export default function AdminInventoryPage() {
                         disabled={Boolean(editingProperty)}
                         value={formState.code}
                         onChange={(e) => setFormState({ ...formState, code: e.target.value })}
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono disabled:bg-slate-100"
+                        className="lux-input mt-1 w-full px-3 py-2 font-mono text-xs disabled:bg-slate-100"
                       />
                       <FieldError message={formErrors.code} />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700">Phường/Xã (Cần Thơ) *</label>
+                      <label className="text-xs font-bold text-slate-700">
+                        Phường/Xã (Cần Thơ) *
+                      </label>
                       <select
                         value={formState.wardCode}
                         onChange={(e) => setFormState({ ...formState, wardCode: e.target.value })}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        className="lux-input mt-1 w-full bg-white px-3 py-2 text-xs"
                       >
                         {FALLBACK_CAN_THO_WARDS.map((w) => (
                           <option key={w.code} value={w.code}>
@@ -560,7 +669,7 @@ export default function AdminInventoryPage() {
                       value={formState.title}
                       onChange={(e) => setFormState({ ...formState, title: e.target.value })}
                       placeholder="VD: Bán nhà phố 1 trệt 2 lầu KDC Hồng Phát Ninh Kiều"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                      className="lux-input mt-1 w-full px-3 py-2 text-xs"
                     />
                     <FieldError message={formErrors.title} />
                   </div>
@@ -576,7 +685,7 @@ export default function AdminInventoryPage() {
                             transactionType: e.target.value as TransactionType,
                           })
                         }
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        className="lux-input mt-1 w-full bg-white px-3 py-2 text-xs"
                       >
                         <option value={TransactionType.SALE}>Mua bán</option>
                         <option value={TransactionType.RENT}>Cho thuê</option>
@@ -592,7 +701,7 @@ export default function AdminInventoryPage() {
                             propertyType: e.target.value as PropertyType,
                           })
                         }
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        className="lux-input mt-1 w-full bg-white px-3 py-2 text-xs"
                       >
                         {Object.entries(PROPERTY_TYPE_LABELS).map(([k, v]) => (
                           <option key={k} value={k}>
@@ -610,7 +719,7 @@ export default function AdminInventoryPage() {
                         type="number"
                         value={formState.priceVnd}
                         onChange={(e) => setFormState({ ...formState, priceVnd: e.target.value })}
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                        className="lux-input mt-1 w-full px-3 py-2 text-xs tabular-nums"
                       />
                       <FieldError message={formErrors.priceVnd} />
                     </div>
@@ -620,7 +729,7 @@ export default function AdminInventoryPage() {
                         type="number"
                         value={formState.areaM2}
                         onChange={(e) => setFormState({ ...formState, areaM2: e.target.value })}
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                        className="lux-input mt-1 w-full px-3 py-2 text-xs tabular-nums"
                       />
                       <FieldError message={formErrors.areaM2} />
                     </div>
@@ -634,9 +743,11 @@ export default function AdminInventoryPage() {
                       <input
                         type="text"
                         value={formState.legalStatus}
-                        onChange={(e) => setFormState({ ...formState, legalStatus: e.target.value })}
+                        onChange={(e) =>
+                          setFormState({ ...formState, legalStatus: e.target.value })
+                        }
                         placeholder="Sổ hồng riêng hoàn công"
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                        className="lux-input mt-1 w-full px-3 py-2 text-xs"
                       />
                     </div>
                     <div>
@@ -646,7 +757,7 @@ export default function AdminInventoryPage() {
                         onChange={(e) =>
                           setFormState({ ...formState, status: e.target.value as PropertyStatus })
                         }
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        className="lux-input mt-1 w-full bg-white px-3 py-2 text-xs"
                       >
                         {Object.entries(PROPERTY_STATUS_LABELS).map(([k, v]) => (
                           <option key={k} value={k}>
@@ -662,9 +773,11 @@ export default function AdminInventoryPage() {
                     <input
                       type="text"
                       value={formState.addressDetail}
-                      onChange={(e) => setFormState({ ...formState, addressDetail: e.target.value })}
+                      onChange={(e) =>
+                        setFormState({ ...formState, addressDetail: e.target.value })
+                      }
                       placeholder="Đường số 4, KDC Hồng Phát, Phường Ninh Kiều, TP. Cần Thơ"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                      className="lux-input mt-1 w-full px-3 py-2 text-xs"
                     />
                   </div>
 
@@ -674,7 +787,7 @@ export default function AdminInventoryPage() {
                       rows={4}
                       value={formState.description}
                       onChange={(e) => setFormState({ ...formState, description: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                      className="lux-input mt-1 w-full px-3 py-2 text-xs"
                     />
                     <FieldError message={formErrors.description} />
                   </div>
@@ -690,7 +803,7 @@ export default function AdminInventoryPage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="rounded-xl bg-primary px-5 py-2 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-60"
+                      className="lux-btn-emerald rounded-xl px-5 py-2 text-xs font-bold disabled:opacity-60"
                     >
                       {saving ? 'Đang lưu...' : editingProperty ? 'Cập nhật BĐS' : 'Tạo BĐS'}
                     </button>

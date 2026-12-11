@@ -3,17 +3,20 @@
 @tailwind utilities;
 
 :root {
-  --color-primary: #0F4C81;
-  --color-primary-hover: #0B3A63;
-  --color-accent: #D97706;
+  --color-primary: #047857;
+  --color-primary-dark: #064E3B;
+  --color-primary-glow: #10B981;
+  --color-gold: #D4A017;
+  --color-gold-light: #FDE68A;
+  --color-gold-deep: #8A5E0F;
   --color-success: #059669;
-  --color-warning: #D97706;
+  --color-warning: #D4A017;
   --color-danger: #DC2626;
   --color-surface: #FFFFFF;
-  --color-background: #F8FAFC;
-  --color-ink: #0F172A;
-  --color-muted: #475569;
-  --color-border: #E2E8F0;
+  --color-background: #FAF7F2;
+  --color-ink: #0F1F18;
+  --color-muted: #4A5D54;
+  --color-border: #E5D7BD;
 }
 
 html {
@@ -22,7 +25,7 @@ html {
 }
 
 body {
-  background-color: var(--color-background);
+  background: linear-gradient(180deg, #FAF7F2 0%, #F6F0E6 100%);
   color: var(--color-ink);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
@@ -34,6 +37,104 @@ h1, h2, h3, h4, .font-heading {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* Luxury 3D Porcelain & Polished 24K Gold Card (inspired by reference image) */
+  .lux-card {
+    background: linear-gradient(180deg, #FFFFFF 0%, #FDFBF7 100%);
+    border: 1px solid rgba(212, 160, 23, 0.32);
+    box-shadow:
+      0 14px 34px -16px rgba(138, 94, 15, 0.2),
+      0 2px 6px rgba(6, 78, 59, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    @apply rounded-2xl transition duration-200;
+  }
+
+  .lux-card-hover:hover {
+    border-color: rgba(212, 160, 23, 0.65);
+    box-shadow:
+      0 20px 42px -14px rgba(138, 94, 15, 0.28),
+      0 6px 14px -4px rgba(4, 120, 87, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+    transform: translateY(-2px);
+  }
+
+  /* 3D Glossy Emerald Dome Button framed with Polished 24K Gold */
+  .lux-btn-emerald {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, #34D399 0%, #10B981 18%, #047857 72%, #064E3B 100%);
+    border: 1.5px solid #D4A017;
+    color: #FFFFFF;
+    box-shadow:
+      0 10px 22px -8px rgba(4, 120, 87, 0.55),
+      0 2px 6px rgba(138, 94, 15, 0.25),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.45);
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-bold transition duration-200;
+  }
+
+  .lux-btn-emerald:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow:
+      0 14px 28px -8px rgba(4, 120, 87, 0.62),
+      0 4px 10px rgba(212, 160, 23, 0.35),
+      inset 0 2px 2px rgba(255, 255, 255, 0.55);
+  }
+
+  /* Polished Metallic 24K Gold 3D Beveled Button */
+  .lux-btn-gold {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, #FFF4CC 0%, #F0C75E 32%, #D4A017 75%, #A6750B 100%);
+    border: 1.5px solid #B8860B;
+    color: #063A2B;
+    box-shadow:
+      0 10px 22px -10px rgba(166, 117, 11, 0.65),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.85);
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-extrabold transition duration-200;
+  }
+
+  .lux-btn-gold:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+    box-shadow:
+      0 14px 26px -8px rgba(166, 117, 11, 0.72),
+      inset 0 2px 2px rgba(255, 255, 255, 0.95);
+  }
+
+  /* 3D Glossy Emerald + Gold Ring Medallion Icon (direct homage to reference image) */
+  .lux-icon-3d {
+    background: radial-gradient(circle at 32% 24%, #6EE7B7 0%, #10B981 36%, #047857 74%, #064E3B 100%);
+    border: 2px solid #E5B94E;
+    box-shadow:
+      0 8px 18px -6px rgba(6, 78, 59, 0.45),
+      0 0 0 2px rgba(212, 160, 23, 0.25),
+      inset 0 2px 3px rgba(255, 255, 255, 0.55);
+    @apply inline-flex items-center justify-center rounded-2xl text-white;
+  }
+
+  /* Gold Bevel Crest Container for Transparent Phoenix Logo */
+  .lux-phoenix-crest {
+    background: radial-gradient(circle at 30% 25%, #FFFFFF 0%, #FAF4E6 65%, #EFE2C4 100%);
+    border: 2px solid #D4A017;
+    box-shadow:
+      0 8px 20px -8px rgba(138, 94, 15, 0.45),
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.95);
+    @apply inline-flex items-center justify-center rounded-2xl;
+  }
+
+  .lux-hero-emerald {
+    background:
+      radial-gradient(circle at 85% 20%, rgba(212, 160, 23, 0.28) 0%, transparent 45%),
+      radial-gradient(circle at 12% 85%, rgba(16, 185, 129, 0.28) 0%, transparent 42%),
+      linear-gradient(135deg, #032C22 0%, #064E3B 48%, #047857 100%);
+  }
+
+  .lux-input {
+    @apply rounded-xl border border-[#DFD1B5] bg-white px-3.5 py-2.5 text-sm text-ink transition focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D4A017]/35;
+  }
 }
 
 @layer utilities {

@@ -11,7 +11,6 @@ import {
   History,
   Phone,
   Plus,
-  Search,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -34,6 +33,14 @@ import {
 import { useAdminContext } from '@/components/admin/AdminShell';
 import { useToast } from '@/components/ui/ToastProvider';
 import { EmptyState, StatusBadge, TableSkeleton } from '@/components/ui/UiPrimitives';
+import { ListFilterBar, PaginationBar } from '@/components/ui/DataTableControls';
+
+interface PaginatedMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
 
 export default function AdminCrm360Page() {
   const { provinceScope } = useAdminContext();
@@ -43,6 +50,11 @@ export default function AdminCrm360Page() {
   const [tierFilter, setTierFilter] = useState('ALL');
   const [horizonFilter, setHorizonFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const [selectedCustomer, setSelectedCustomer] = useState<Customer360Dto | null>(null);
   const [activeTab, setActiveTab] = useState<DemandHorizon>(DemandHorizon.PRESENT);
   const [addingDemand, setAddingDemand] = useState(false);
@@ -55,33 +67,78 @@ export default function AdminCrm360Page() {
     notes: '',
   });
 
-  const { data: customers = [], isLoading } = useQuery<Customer360Dto[]>({
-    queryKey: ['leads', provinceScope, tierFilter, horizonFilter, search],
+  const { data: queryResult, isLoading } = useQuery<{
+    items: Customer360Dto[];
+    meta: PaginatedMeta;
+  }>({
+    queryKey: [
+      'leads',
+      provinceScope,
+      tierFilter,
+      horizonFilter,
+      search,
+      dateFrom,
+      dateTo,
+      page,
+      pageSize,
+    ],
     queryFn: async () => {
       try {
         const params = new URLSearchParams({
+          page: String(page),
+          limit: String(pageSize),
           ...(provinceScope !== 'ALL' ? { provinceCode: provinceScope } : {}),
           ...(tierFilter !== 'ALL' ? { tier: tierFilter } : {}),
           ...(horizonFilter !== 'ALL' ? { horizon: horizonFilter } : {}),
           ...(search.trim() ? { search: search.trim() } : {}),
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
         });
         const res = await apiClient.get(`/api/v1/leads?${params.toString()}`);
-        if (Array.isArray(res.data?.data)) return res.data.data as Customer360Dto[];
+        if (Array.isArray(res.data?.data)) {
+          const items = res.data.data as Customer360Dto[];
+          return {
+            items,
+            meta: (res.data?.meta as PaginatedMeta) || {
+              total: items.length,
+              page,
+              limit: pageSize,
+              totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
+            },
+          };
+        }
       } catch {
         // fallback
       }
-      return FALLBACK_CUSTOMERS.filter((c) => {
+      const filtered = FALLBACK_CUSTOMERS.filter((c) => {
         if (tierFilter !== 'ALL' && c.leadTier !== tierFilter) return false;
         if (horizonFilter !== 'ALL' && c.demands[horizonFilter as DemandHorizon].length === 0) {
           return false;
         }
-        if (search.trim() && !`${c.fullName} ${c.phone}`.toLowerCase().includes(search.toLowerCase())) {
+        if (
+          search.trim() &&
+          !`${c.fullName} ${c.phone}`.toLowerCase().includes(search.toLowerCase())
+        ) {
           return false;
         }
+        if (dateFrom && c.createdAt < dateFrom) return false;
+        if (dateTo && c.createdAt.slice(0, 10) > dateTo) return false;
         return true;
       });
+      return {
+        items: filtered.slice((page - 1) * pageSize, page * pageSize),
+        meta: {
+          total: filtered.length,
+          page,
+          limit: pageSize,
+          totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
+        },
+      };
     },
   });
+
+  const customers = queryResult?.items ?? [];
+  const meta = queryResult?.meta ?? { total: 0, page, limit: pageSize, totalPages: 1 };
 
   const { data: reminders = [] } = useQuery<FutureReminderDto[]>({
     queryKey: ['future-reminders'],
@@ -161,6 +218,9 @@ export default function AdminCrm360Page() {
   return (
     <div className="space-y-6">
       <div>
+        <p className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+          Công Nghệ Bất Động Sản · Quản trị Khách hàng
+        </p>
         <h1 className="font-heading text-2xl font-extrabold text-slate-900">
           CRM 360° — Vòng đời Nhu cầu 3 Thời điểm
         </h1>
@@ -172,7 +232,7 @@ export default function AdminCrm360Page() {
 
       {/* 14-day Future Demand Reminders Banner */}
       {reminders.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
+        <div className="lux-card border-amber-300/80 bg-gradient-to-r from-amber-50/90 via-[#FAF7F2] to-emerald-50/60 p-4">
           <div className="flex items-center gap-2">
             <BellRing className="h-5 w-5 text-amber-700" />
             <h2 className="font-heading text-sm font-bold text-amber-950">
@@ -191,10 +251,12 @@ export default function AdminCrm360Page() {
                     Còn {Math.max(0, rem.daysUntilTarget)} ngày
                   </StatusBadge>
                 </div>
-                <p className="mt-0.5 font-mono text-[11px] text-primary">{rem.customer.phone}</p>
+                <p className="mt-0.5 font-mono text-[11px] font-bold text-emerald-800">
+                  {rem.customer.phone}
+                </p>
                 <p className="mt-1.5 line-clamp-2 text-slate-600">{rem.demand.notes}</p>
                 {rem.matchedProperties[0] && (
-                  <p className="mt-2 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                  <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
                     Khớp sẵn: {rem.matchedProperties[0].code} (
                     {formatVndPrice(rem.matchedProperties[0].priceVnd)})
                   </p>
@@ -205,53 +267,71 @@ export default function AdminCrm360Page() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
-        <div className="flex flex-wrap items-center gap-2">
-          {(['ALL', LeadTier.HOT, LeadTier.WARM, LeadTier.COLD] as const).map((tier) => (
+      {/* Universal Filter Bar */}
+      <ListFilterBar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm theo tên khách hàng, SĐT, email..."
+        dateFrom={dateFrom}
+        onDateFromChange={(val) => {
+          setDateFrom(val);
+          setPage(1);
+        }}
+        dateTo={dateTo}
+        onDateToChange={(val) => {
+          setDateTo(val);
+          setPage(1);
+        }}
+        onReset={() => {
+          setTierFilter('ALL');
+          setHorizonFilter('ALL');
+          setSearch('');
+          setDateFrom('');
+          setDateTo('');
+          setPage(1);
+        }}
+      >
+        {(['ALL', LeadTier.HOT, LeadTier.WARM, LeadTier.COLD] as const).map((tier) => (
+          <button
+            key={tier}
+            type="button"
+            onClick={() => {
+              setTierFilter(tier);
+              setPage(1);
+            }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              tierFilter === tier
+                ? 'bg-emerald-700 text-white shadow-sm'
+                : 'border border-amber-200 bg-[#FAF7F2] text-slate-700 hover:border-emerald-500'
+            }`}
+          >
+            {tier === 'ALL' ? 'Mọi hạng' : tier}
+          </button>
+        ))}
+        <span className="mx-1 text-amber-300">|</span>
+        {(['ALL', DemandHorizon.PAST, DemandHorizon.PRESENT, DemandHorizon.FUTURE] as const).map(
+          (hz) => (
             <button
-              key={tier}
+              key={hz}
               type="button"
-              onClick={() => setTierFilter(tier)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                tierFilter === tier
-                  ? 'bg-primary text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              onClick={() => {
+                setHorizonFilter(hz);
+                setPage(1);
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                horizonFilter === hz
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'border border-amber-200 bg-[#FAF7F2] text-slate-700 hover:border-amber-500'
               }`}
             >
-              {tier === 'ALL' ? 'Mọi hạng' : tier}
+              {hz === 'ALL' ? '3 Thời điểm' : HORIZON_LABELS[hz]}
             </button>
-          ))}
-          <span className="mx-1 text-slate-300">|</span>
-          {(['ALL', DemandHorizon.PAST, DemandHorizon.PRESENT, DemandHorizon.FUTURE] as const).map(
-            (hz) => (
-              <button
-                key={hz}
-                type="button"
-                onClick={() => setHorizonFilter(hz)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                  horizonFilter === hz
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {hz === 'ALL' ? '3 Thời điểm' : HORIZON_LABELS[hz]}
-              </button>
-            ),
-          )}
-        </div>
-
-        <div className="relative w-full lg:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo tên khách hàng, SĐT..."
-            className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-xs focus:border-primary focus:outline-none"
-          />
-        </div>
-      </div>
+          ),
+        )}
+      </ListFilterBar>
 
       {/* Customer List Table */}
       {isLoading ? (
@@ -259,21 +339,21 @@ export default function AdminCrm360Page() {
       ) : customers.length === 0 ? (
         <EmptyState
           title="Chưa có khách hàng khớp bộ lọc"
-          description="Khi khách để lại SĐT trên Client Portal, Facebook/Zalo Webhook hoặc AI Chat 24/7, hồ sơ sẽ tự động hiển thị tại đây."
+          description="Khi khách để lại SĐT trên Cổng Khách Hàng, Facebook/Zalo Webhook hoặc AI Chat 24/7, hồ sơ sẽ tự động hiển thị tại đây."
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="lux-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <thead className="border-b border-amber-200/80 bg-[#FAF7F2] text-slate-600">
                 <tr>
                   <th className="px-4 py-3 font-bold">Khách hàng / SĐT (UNIQUE)</th>
-                  <th className="px-4 py-3 font-bold">Điểm & Phân hạng</th>
+                  <th className="px-4 py-3 font-bold">Điểm &amp; Phân hạng</th>
                   <th className="px-4 py-3 font-bold">Nguồn Lead</th>
-                  <th className="px-4 py-3 font-bold text-center">Quá khứ (PAST)</th>
-                  <th className="px-4 py-3 font-bold text-center">Hiện tại (PRESENT)</th>
-                  <th className="px-4 py-3 font-bold text-center">Tương lai (FUTURE)</th>
-                  <th className="px-4 py-3 font-bold text-right">Hồ sơ 360°</th>
+                  <th className="px-4 py-3 text-center font-bold">Quá khứ (PAST)</th>
+                  <th className="px-4 py-3 text-center font-bold">Hiện tại (PRESENT)</th>
+                  <th className="px-4 py-3 text-center font-bold">Tương lai (FUTURE)</th>
+                  <th className="px-4 py-3 text-right font-bold">Hồ sơ 360°</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -281,11 +361,11 @@ export default function AdminCrm360Page() {
                   <tr
                     key={c.id}
                     onClick={() => openCustomer360(c)}
-                    className="cursor-pointer hover:bg-blue-50/40"
+                    className="cursor-pointer hover:bg-emerald-50/50"
                   >
                     <td className="px-4 py-3">
                       <p className="font-bold text-slate-900">{c.fullName}</p>
-                      <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-primary">
+                      <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] font-bold text-emerald-800">
                         <Phone className="h-3 w-3" />
                         {c.phone}
                       </p>
@@ -302,15 +382,18 @@ export default function AdminCrm360Page() {
                       </div>
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-600">
-                      {c.sourceChannel || 'WEBSITE'}
+                      <p>{c.sourceChannel || 'WEBSITE'}</p>
+                      <p className="text-[10px] text-slate-400 tabular-nums">
+                        {new Date(c.createdAt).toLocaleDateString('vi-VN')}
+                      </p>
                     </td>
-                    <td className="px-4 py-3 text-center tabular-nums font-bold text-slate-500">
+                    <td className="px-4 py-3 text-center font-bold text-slate-500 tabular-nums">
                       {c.demands.PAST.length}
                     </td>
-                    <td className="px-4 py-3 text-center tabular-nums font-bold text-primary">
+                    <td className="px-4 py-3 text-center font-bold text-emerald-800 tabular-nums">
                       {c.demands.PRESENT.length}
                     </td>
-                    <td className="px-4 py-3 text-center tabular-nums font-bold text-amber-700">
+                    <td className="px-4 py-3 text-center font-bold text-amber-700 tabular-nums">
                       {c.demands.FUTURE.length}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -320,7 +403,7 @@ export default function AdminCrm360Page() {
                           e.stopPropagation();
                           openCustomer360(c);
                         }}
-                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-700"
+                        className="lux-btn-emerald rounded-lg px-3 py-1.5 text-xs font-bold"
                       >
                         Mở 360°
                       </button>
@@ -330,25 +413,38 @@ export default function AdminCrm360Page() {
               </tbody>
             </table>
           </div>
+
+          <PaginationBar
+            page={meta.page}
+            totalPages={meta.totalPages}
+            total={meta.total}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
         </div>
       )}
 
       {/* Customer 360° Slide-Over Drawer (3 Tabs: PAST | PRESENT | FUTURE + Timeline) */}
       {selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-xs">
           <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
+            <div className="flex items-start justify-between border-b border-amber-200 bg-[#064E3B] px-6 py-4 text-white">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-heading text-lg font-extrabold text-slate-900">
+                  <h2 className="font-heading text-lg font-extrabold">
                     {selectedCustomer.fullName}
                   </h2>
                   <StatusBadge variant={tierVariant(selectedCustomer.leadTier)}>
                     {selectedCustomer.leadTier} · {selectedCustomer.leadScore}đ
                   </StatusBadge>
                 </div>
-                <p className="mt-1 text-xs font-medium text-slate-600">
-                  SĐT: <strong className="font-mono text-primary">{selectedCustomer.phone}</strong> ·
+                <p className="mt-1 text-xs font-medium text-emerald-100">
+                  SĐT:{' '}
+                  <strong className="font-mono text-amber-200">{selectedCustomer.phone}</strong> ·
                   Nguồn: {selectedCustomer.sourceChannel || 'WEBSITE'} · Phụ trách:{' '}
                   {selectedCustomer.assignedAgentName || 'Sale Cần Thơ'}
                 </p>
@@ -356,14 +452,14 @@ export default function AdminCrm360Page() {
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-amber-200 hover:bg-white/10"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* 3 Clear Horizon Tabs */}
-            <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 px-6 pt-2">
+            <div className="grid grid-cols-3 border-b border-amber-200/80 bg-[#FAF7F2] px-6 pt-2">
               {(
                 [
                   { key: DemandHorizon.PAST, label: 'Quá khứ (PAST)', icon: History },
@@ -380,13 +476,13 @@ export default function AdminCrm360Page() {
                     onClick={() => setActiveTab(key)}
                     className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 text-xs font-bold transition ${
                       active
-                        ? 'border-primary text-primary'
+                        ? 'border-emerald-700 text-emerald-800'
                         : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span>{label}</span>
-                    <span className="rounded-full bg-slate-200 px-1.5 text-[10px] text-slate-800 tabular-nums">
+                    <span className="rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-900 tabular-nums">
                       {count}
                     </span>
                   </button>
@@ -398,14 +494,14 @@ export default function AdminCrm360Page() {
               {/* Demands under Active Horizon Tab */}
               <div className="space-y-3">
                 {selectedCustomer.demands[activeTab].length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-amber-300 bg-[#FAF7F2] p-4 text-center text-xs text-slate-500">
                     Chưa có bản ghi nhu cầu nào trong giai đoạn {HORIZON_LABELS[activeTab]}.
                   </p>
                 ) : (
                   selectedCustomer.demands[activeTab].map((d) => (
                     <div
                       key={d.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs"
+                      className="rounded-xl border border-amber-200/80 bg-white p-4 text-xs shadow-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <StatusBadge
@@ -439,10 +535,10 @@ export default function AdminCrm360Page() {
               {/* Quick Add Demand Form */}
               <form
                 onSubmit={handleAddDemand}
-                className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3"
+                className="space-y-3 rounded-2xl border border-amber-200/80 bg-[#FAF7F2] p-4"
               >
                 <p className="flex items-center gap-1.5 font-heading text-xs font-bold text-slate-900">
-                  <Plus className="h-4 w-4 text-primary" />
+                  <Plus className="h-4 w-4 text-emerald-700" />
                   Ghi nhận thêm nhu cầu mới (giữ nguyên lịch sử cũ)
                 </p>
                 <div className="grid grid-cols-3 gap-2">
@@ -451,7 +547,7 @@ export default function AdminCrm360Page() {
                     onChange={(e) =>
                       setNewDemand({ ...newDemand, horizon: e.target.value as DemandHorizon })
                     }
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
+                    className="lux-input bg-white px-2.5 py-2 text-xs font-semibold"
                   >
                     <option value={DemandHorizon.PAST}>Quá khứ (PAST)</option>
                     <option value={DemandHorizon.PRESENT}>Hiện tại (PRESENT)</option>
@@ -465,13 +561,13 @@ export default function AdminCrm360Page() {
                       setNewDemand({ ...newDemand, budgetMaxBillion: e.target.value })
                     }
                     placeholder="Ngân sách (Tỷ)"
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs tabular-nums"
+                    className="lux-input bg-white px-2.5 py-2 text-xs tabular-nums"
                   />
                   <input
                     type="date"
                     value={newDemand.targetDate}
                     onChange={(e) => setNewDemand({ ...newDemand, targetDate: e.target.value })}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs tabular-nums"
+                    className="lux-input bg-white px-2.5 py-2 text-xs tabular-nums"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -480,12 +576,12 @@ export default function AdminCrm360Page() {
                     value={newDemand.notes}
                     onChange={(e) => setNewDemand({ ...newDemand, notes: e.target.value })}
                     placeholder="Ghi chú khu vực quan tâm, kế hoạch dòng tiền..."
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    className="lux-input flex-1 bg-white px-3 py-2 text-xs"
                   />
                   <button
                     type="submit"
                     disabled={addingDemand}
-                    className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50"
+                    className="lux-btn-emerald rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-50"
                   >
                     {addingDemand ? 'Đang lưu...' : 'Lưu nhu cầu'}
                   </button>
@@ -495,7 +591,7 @@ export default function AdminCrm360Page() {
               {/* Interaction Timeline (AI & Sale) */}
               <div>
                 <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Timeline tương tác AI & Chuyên viên Sale
+                  Timeline tương tác AI &amp; Chuyên viên Sale
                 </h3>
                 <div className="mt-3 space-y-2.5">
                   {selectedCustomer.activities.length === 0 ? (
@@ -504,9 +600,9 @@ export default function AdminCrm360Page() {
                     selectedCustomer.activities.map((act) => (
                       <div
                         key={act.id}
-                        className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 text-xs"
+                        className="flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-white p-3 text-xs"
                       >
-                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-primary">
+                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
                           {act.actorType === ActorType.AI_AGENT ? (
                             <Bot className="h-4 w-4" />
                           ) : (

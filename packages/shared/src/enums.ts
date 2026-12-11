@@ -7,6 +7,19 @@ export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',
   MANAGER = 'MANAGER',
   AGENT = 'AGENT',
+  MEMBER = 'MEMBER',
+}
+
+export enum OAuthProvider {
+  GOOGLE = 'GOOGLE',
+  FACEBOOK = 'FACEBOOK',
+  ZALO = 'ZALO',
+}
+
+export enum ActivityStatus {
+  SUCCESS = 'SUCCESS',
+  FAILED = 'FAILED',
+  BLOCKED = 'BLOCKED',
 }
 
 export enum TransactionType {

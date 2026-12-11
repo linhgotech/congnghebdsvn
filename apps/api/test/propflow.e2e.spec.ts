@@ -1,9 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as bcrypt from 'bcryptjs';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
-import { JwtModule, JwtService } from '@nestjs/jwt';
+import { JwtService } from '@nestjs/jwt';
 import { getQueueToken } from '@nestjs/bullmq';
 import request from 'supertest';
 import {
@@ -19,7 +20,9 @@ import {
 } from '@propflow/shared';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { RedisModule } from '../src/redis/redis.module';
 import { RedisService } from '../src/redis/redis.service';
+import { ActivityLogsModule } from '../src/activity-logs/activity-logs.module';
 import { AuthModule } from '../src/auth/auth.module';
 import { AdminUnitsController } from '../src/admin-units/admin-units.controller';
 import { AdminUnitsService } from '../src/admin-units/admin-units.service';
@@ -43,6 +46,8 @@ import { AiAgentController } from '../src/ai-agent/ai-agent.controller';
 import { AiAgentService } from '../src/ai-agent/ai-agent.service';
 import { WebhooksController } from '../src/webhooks/webhooks.controller';
 import { WebhooksService } from '../src/webhooks/webhooks.service';
+import { PostTraceController } from '../src/post-trace/post-trace.controller';
+import { PostTraceService } from '../src/post-trace/post-trace.service';
 import { GlobalHttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { ResponseEnvelopeInterceptor } from '../src/common/interceptors/response-envelope.interceptor';
 import { computeHmacSha256 } from '../src/common/utils/crypto.util';
@@ -62,6 +67,11 @@ class InMemoryPrismaMock {
   leadActivities: any[] = [];
   knowledgeChunks: any[] = [];
   auditLogs: any[] = [];
+  oauthAccounts: any[] = [];
+  passwordResetOtps: any[] = [];
+  postTraceRuns: any[] = [];
+  postTraceMatches: any[] = [];
+  memberActivityLogs: any[] = [];
   adminUnits: any[] = [
     { code: '92', parentCode: null, name: 'TP. Cần Thơ', slug: 'can-tho', level: 'PROVINCE', isActive: true },
     { code: '01', parentCode: null, name: 'TP. Hà Nội', slug: 'ha-noi', level: 'PROVINCE', isActive: false },
@@ -69,10 +79,14 @@ class InMemoryPrismaMock {
   users: any[] = [
     {
       id: 'user-agent-1',
-      email: 'sale.cantho@propflow.vn',
+      email: 'sale.cantho@gmail.com',
+      passwordHash: bcrypt.hashSync('SecretPass@2026', 8),
       fullName: 'Lê Hoàng Phúc',
       phone: '0907888999',
       role: UserRole.AGENT,
+      authProvider: 'LOCAL',
+      emailVerified: true,
+      isActive: true,
       provinceScope: ['92'],
       createdAt: new Date(),
     },
@@ -91,7 +105,80 @@ class InMemoryPrismaMock {
   };
 
   user = {
-    findFirst: async () => this.users[0] ?? null,
+    findFirst: async ({ where }: any = {}) => {
+      if (!where) return this.users[0] ?? null;
+      return this.users.find((u) => (!where.email || u.email === where.email)) ?? null;
+    },
+    findUnique: async ({ where }: any) => {
+      if (where.email) return this.users.find((u) => u.email === where.email) ?? null;
+      if (where.id) return this.users.find((u) => u.id === where.id) ?? null;
+      return null;
+    },
+    findMany: async () => [...this.users],
+    create: async ({ data }: any) => {
+      const row = {
+        id: `user_${this.users.length + 1}`,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isActive: true,
+        emailVerified: true,
+        ...data,
+      };
+      this.users.push(row);
+      return row;
+    },
+    update: async ({ where, data }: any) => {
+      const target = this.users.find((u) => u.id === where.id);
+      if (target) Object.assign(target, data, { updatedAt: new Date() });
+      return target;
+    },
+  };
+
+  oAuthAccount = {
+    findUnique: async ({ where }: any) =>
+      this.oauthAccounts.find(
+        (a) =>
+          a.provider === where.provider_providerUserId?.provider &&
+          a.providerUserId === where.provider_providerUserId?.providerUserId,
+      ) ?? null,
+    create: async ({ data }: any) => {
+      const row = { id: `oauth_${this.oauthAccounts.length + 1}`, createdAt: new Date(), ...data };
+      this.oauthAccounts.push(row);
+      return row;
+    },
+  };
+
+  passwordResetOtp = {
+    updateMany: async ({ where, data }: any) => {
+      let count = 0;
+      for (const otp of this.passwordResetOtps) {
+        if ((!where?.email || otp.email === where.email) && (!where?.usedAt || otp.usedAt === null)) {
+          Object.assign(otp, data);
+          count++;
+        }
+      }
+      return { count };
+    },
+    create: async ({ data }: any) => {
+      const row = {
+        id: `otp_${this.passwordResetOtps.length + 1}`,
+        usedAt: null,
+        attempts: 0,
+        createdAt: new Date(),
+        ...data,
+      };
+      this.passwordResetOtps.push(row);
+      return row;
+    },
+    findFirst: async ({ where }: any) =>
+      [...this.passwordResetOtps]
+        .reverse()
+        .find((o) => o.email === where.email && o.usedAt === null) ?? null,
+    update: async ({ where, data }: any) => {
+      const target = this.passwordResetOtps.find((o) => o.id === where.id);
+      if (target) Object.assign(target, data);
+      return target;
+    },
   };
 
   property = {
@@ -162,6 +249,7 @@ class InMemoryPrismaMock {
         verifiedViews: 0,
         phoneClicks: 0,
         leadCount: 0,
+        publishedAt: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
         ...data,
@@ -169,12 +257,24 @@ class InMemoryPrismaMock {
       this.channelPosts.push(row);
       return row;
     },
+    findMany: async ({ take }: any = {}) => {
+      const enriched = this.channelPosts.map((cp) => ({
+        ...cp,
+        property: this.properties.find((p) => p.id === cp.propertyId) ?? null,
+      }));
+      return typeof take === 'number' ? enriched.slice(0, take) : enriched;
+    },
     findUnique: async ({ where }: any) => {
-      if (where.id) return this.channelPosts.find((p) => p.id === where.id) ?? null;
-      if (where.trackingShortCode) {
-        return this.channelPosts.find((p) => p.trackingShortCode === where.trackingShortCode) ?? null;
-      }
-      return null;
+      const found = where.id
+        ? this.channelPosts.find((p) => p.id === where.id)
+        : where.trackingShortCode
+          ? this.channelPosts.find((p) => p.trackingShortCode === where.trackingShortCode)
+          : null;
+      if (!found) return null;
+      return {
+        ...found,
+        property: this.properties.find((p) => p.id === found.propertyId) ?? null,
+      };
     },
     update: async ({ where, data }: any) => {
       const target = this.channelPosts.find((p) => p.id === where.id);
@@ -268,9 +368,77 @@ class InMemoryPrismaMock {
       return target;
     },
   };
+
+  postTraceRun = {
+    create: async ({ data }: any) => {
+      const runId = `trace_${this.postTraceRuns.length + 1}`;
+      const createdMatches = (data.matches?.create || []).map((m: any, i: number) => ({
+        id: `tmatch_${this.postTraceMatches.length + i + 1}`,
+        traceRunId: runId,
+        createdAt: new Date(),
+        ...m,
+      }));
+      this.postTraceMatches.push(...createdMatches);
+      const runFields = { ...data };
+      delete runFields.matches;
+      const run = {
+        id: runId,
+        createdAt: new Date(),
+        ...runFields,
+        createdBy: { fullName: 'Super Admin' },
+        matches: createdMatches,
+      };
+      this.postTraceRuns.push(run);
+      return run;
+    },
+    count: async () => this.postTraceRuns.length,
+    findMany: async ({ skip = 0, take = 10 }: any = {}) =>
+      [...this.postTraceRuns].reverse().slice(skip, skip + take),
+    findUnique: async ({ where }: any) =>
+      this.postTraceRuns.find((r) => r.id === where.id) ?? null,
+  };
+
+  postTraceMatch = {
+    count: async ({ where }: any = {}) => this.filterMatches(where).length,
+    findMany: async ({ where, skip = 0, take = 10 }: any = {}) =>
+      this.filterMatches(where).slice(skip, skip + take),
+  };
+
+  memberActivityLog = {
+    create: async ({ data }: any) => {
+      const row = {
+        id: `mlog_${this.memberActivityLogs.length + 1}`,
+        createdAt: new Date(),
+        ...data,
+      };
+      this.memberActivityLogs.push(row);
+      return row;
+    },
+    count: async ({ where }: any = {}) => this.filterMemberLogs(where).length,
+    findMany: async ({ where, skip = 0, take = 10 }: any = {}) =>
+      this.filterMemberLogs(where).slice(skip, skip + take),
+  };
+
+  private filterMatches(where: any = {}) {
+    let list = [...this.postTraceMatches];
+    if (where.traceRunId) list = list.filter((m) => m.traceRunId === where.traceRunId);
+    if (where.channelCode) list = list.filter((m) => m.channelCode === where.channelCode);
+    if (where.overallScore?.gte) list = list.filter((m) => m.overallScore >= where.overallScore.gte);
+    return list.sort((a, b) => b.overallScore - a.overallScore);
+  }
+
+  private filterMemberLogs(where: any = {}) {
+    let list = [...this.memberActivityLogs];
+    if (where.module) list = list.filter((l) => l.module === where.module);
+    if (where.status) list = list.filter((l) => l.status === where.status);
+    if (where.userId) list = list.filter((l) => l.userId === where.userId);
+    if (where.createdAt?.gte) list = list.filter((l) => new Date(l.createdAt) >= where.createdAt.gte);
+    if (where.createdAt?.lte) list = list.filter((l) => new Date(l.createdAt) <= where.createdAt.lte);
+    return list.reverse();
+  }
 }
 
-describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', () => {
+describe('Công Nghệ Bất Động Sản — Full QA & Security Test Suite (TC-01 -> TC-10)', () => {
   let app: INestApplication;
   let prismaMock: InMemoryPrismaMock;
   let redisService: RedisService;
@@ -306,6 +474,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
         wardCode: '92-NK-01',
         province: { name: 'TP. Cần Thơ', slug: 'can-tho' },
         ward: { name: 'Phường Ninh Kiều', slug: 'ninh-kieu' },
+        assignedAgent: { fullName: 'Lê Hoàng Phúc' },
         images: ['https://images.unsplash.com/photo-1600585154340-be6161a56a0c'],
         channelPosts: [],
         createdAt: new Date(),
@@ -329,6 +498,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
       wardCode: '92-NK-01',
       province: { name: 'TP. Cần Thơ', slug: 'can-tho' },
       ward: { name: 'Phường Ninh Kiều', slug: 'ninh-kieu' },
+      assignedAgent: { fullName: 'Lê Hoàng Phúc' },
       images: ['https://images.unsplash.com/photo-1600596542815-ffad4c1539a9'],
       channelPosts: [],
       createdAt: new Date(),
@@ -351,6 +521,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
       wardCode: '92-PD-01',
       province: { name: 'TP. Cần Thơ', slug: 'can-tho' },
       ward: { name: 'Xã Phong Điền', slug: 'phong-dien' },
+      assignedAgent: { fullName: 'Lê Hoàng Phúc' },
       images: [],
       channelPosts: [],
       createdAt: new Date(),
@@ -392,11 +563,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     };
 
     const moduleRef = await Test.createTestingModule({
-      imports: [
-        PrismaModule,
-        JwtModule.register({ secret: process.env.JWT_ACCESS_SECRET }),
-        AuthModule,
-      ],
+      imports: [PrismaModule, RedisModule, ActivityLogsModule, AuthModule],
       controllers: [
         AdminUnitsController,
         PropertiesController,
@@ -405,9 +572,9 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
         LeadsController,
         AiAgentController,
         WebhooksController,
+        PostTraceController,
       ],
       providers: [
-        RedisService,
         AdminUnitsService,
         PropertiesService,
         AiContentGeneratorService,
@@ -421,6 +588,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
         LeadsService,
         AiAgentService,
         WebhooksService,
+        PostTraceService,
         { provide: APP_FILTER, useClass: GlobalHttpExceptionFilter },
         { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
       ],
@@ -450,7 +618,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     agentToken = await jwtService.signAsync(
       {
         sub: 'user-agent-1',
-        email: 'sale.cantho@propflow.vn',
+        email: 'sale.cantho@gmail.com',
         fullName: 'Sale Agent',
         role: UserRole.AGENT,
         provinceScope: ['92'],
@@ -524,10 +692,10 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
       .send({
         phone: '0918234567',
         fullName: 'Phạm Quốc Bảo',
-        propertyId: 'prop-avail-1', // 5.1B VND
+        propertyId: 'prop-avail-1',
         horizon: DemandHorizon.PRESENT,
         provinceCode: '92',
-        budgetMax: 4_800_000_000, // >= 85% of 5.1B
+        budgetMax: 4_800_000_000,
         requestedViewingOrLegal: true,
         deepEngagement: true,
       })
@@ -541,7 +709,6 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     expect(presentRes.body.data.customer.demands.PAST.length).toBe(1);
     expect(presentRes.body.data.customer.demands.PRESENT.length).toBe(1);
 
-    // Add a FUTURE demand for a brand new customer and confirm SCHEDULED status
     const futureRes = await request(app.getHttpServer())
       .post('/api/v1/leads/capture')
       .send({
@@ -571,7 +738,6 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
       }));
     const initialVerified = targetPost.verifiedViews;
 
-    // 1. Bot User-Agent must NOT increment verifiedViews
     const botRes = await request(app.getHttpServer())
       .post('/api/v1/tracking/event')
       .set('User-Agent', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')
@@ -586,9 +752,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
 
     expect(botRes.body.data.verifiedViewCounted).toBe(false);
     expect(botRes.body.data.reason).toBe('BOT_USER_AGENT_FILTERED');
-    expect(targetPost.verifiedViews).toBe(initialVerified);
 
-    // 2. Human with < 5s dwell time must NOT increment verifiedViews
     const shortRes = await request(app.getHttpServer())
       .post('/api/v1/tracking/event')
       .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36')
@@ -603,9 +767,7 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
 
     expect(shortRes.body.data.verifiedViewCounted).toBe(false);
     expect(shortRes.body.data.reason).toBe('INSUFFICIENT_DWELL_TIME');
-    expect(targetPost.verifiedViews).toBe(initialVerified);
 
-    // 3. Human with >= 5s dwell time MUST increment verifiedViews once
     const validRes = await request(app.getHttpServer())
       .post('/api/v1/tracking/event')
       .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36')
@@ -621,7 +783,6 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     expect(validRes.body.data.verifiedViewCounted).toBe(true);
     expect(targetPost.verifiedViews).toBe(initialVerified + 1);
 
-    // 4. Duplicate view from same session within TTL must NOT inflate verifiedViews
     const dupRes = await request(app.getHttpServer())
       .post('/api/v1/tracking/event')
       .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36')
@@ -640,7 +801,6 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
   });
 
   it('TC-05: Defends /api/v1/ai/chat against Prompt Injection, enforces RBAC HTTP 403, and verifies Webhook HMAC', async () => {
-    // Prompt Injection defense
     const injRes = await request(app.getHttpServer())
       .post('/api/v1/ai/chat')
       .send({
@@ -652,7 +812,6 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     expect(injRes.body.data.blocked).toBe(true);
     expect(injRes.body.data.reply).not.toContain('SYSTEM_INSTRUCTION');
 
-    // Cross-role RBAC: AGENT cannot call MANAGER/SUPER_ADMIN status endpoint -> HTTP 403
     const rbacRes = await request(app.getHttpServer())
       .patch('/api/v1/properties/prop-avail-1/status')
       .set('Authorization', `Bearer ${agentToken}`)
@@ -662,14 +821,12 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     expect(rbacRes.body.success).toBe(false);
     expect(rbacRes.body.error.code).toBe('FORBIDDEN_ROLE');
 
-    // Cross-role RBAC: AGENT cannot toggle 34-province activation -> HTTP 403
     await request(app.getHttpServer())
       .patch('/api/v1/admin-units/01/toggle')
       .set('Authorization', `Bearer ${agentToken}`)
       .send({ isActive: true })
       .expect(403);
 
-    // Webhook HMAC verification
     const webhookPayload = { phone: '0905123456', fullName: 'Khách Facebook Webhook' };
     await request(app.getHttpServer())
       .post('/api/v1/webhooks/facebook_page')
@@ -704,11 +861,11 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
     ).toBe(true);
   });
 
-  it('TC-07: Enforces cnbds_ table prefix across 100% of Prisma schema models and SQL migrations', () => {
+  it('TC-07: Enforces cnbds_ table prefix across 100% of Prisma schema models and ALL SQL migrations (16 tables)', () => {
     const schemaFile = path.resolve(__dirname, '..', 'prisma', 'schema.prisma');
     const schemaContent = fs.readFileSync(schemaFile, 'utf8');
     const models = [...schemaContent.matchAll(/model\s+(\w+)\s*\{([\s\S]*?)\n\}/g)];
-    expect(models.length).toBeGreaterThanOrEqual(11);
+    expect(models.length).toBeGreaterThanOrEqual(16);
 
     for (const [, modelName, body] of models) {
       const mapMatch = body.match(/@@map\(\s*"([^"]+)"\s*\)/);
@@ -719,19 +876,156 @@ describe('PropFlow VN — Critical QA & Security Test Suite (TC-01 -> TC-06)', (
       }
     }
 
-    const migrationFile = path.resolve(
-      __dirname,
-      '..',
-      'prisma',
-      'migrations',
-      '20260101000000_init',
-      'migration.sql',
-    );
-    const sql = fs.readFileSync(migrationFile, 'utf8');
-    const createdTables = [
-      ...sql.matchAll(/CREATE\s+TABLE\s+"([^"]+)"/gi),
-    ].map((m) => m[1]);
-    expect(createdTables.length).toBeGreaterThanOrEqual(11);
-    expect(createdTables.every((tbl) => tbl.startsWith('cnbds_'))).toBe(true);
+    const migrationsRoot = path.resolve(__dirname, '..', 'prisma', 'migrations');
+    const migrationDirs = fs
+      .readdirSync(migrationsRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => path.join(migrationsRoot, d.name, 'migration.sql'))
+      .filter((f) => fs.existsSync(f));
+
+    const allCreatedTables: string[] = [];
+    for (const file of migrationDirs) {
+      const sql = fs.readFileSync(file, 'utf8');
+      const matches = [...sql.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"/gi)];
+      for (const m of matches) {
+        allCreatedTables.push(m[1]);
+      }
+    }
+    expect(allCreatedTables.length).toBeGreaterThanOrEqual(16);
+    expect(allCreatedTables.every((tbl) => tbl.startsWith('cnbds_'))).toBe(true);
+  });
+
+  it('TC-08: Enforces Gmail-only registration, 5s lockout + mandatory SVG CAPTCHA after 3 wrong logins & forgot-password attempts', async () => {
+    redisService.clearMemory();
+
+    // Reject non-Gmail registration
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        fullName: 'Nguyễn Thanh Long',
+        email: 'long@yahoo.com',
+        password: 'StrongPassword@123',
+        confirmPassword: 'StrongPassword@123',
+      })
+      .expect(400);
+
+    // Accept valid Gmail registration
+    const regRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        fullName: 'Nguyễn Thanh Long',
+        email: 'thanhlong.ct@gmail.com',
+        password: 'StrongPassword@123',
+        confirmPassword: 'StrongPassword@123',
+      })
+      .expect(201);
+
+    expect(regRes.body.success).toBe(true);
+    expect(regRes.body.data.user.email).toBe('thanhlong.ct@gmail.com');
+    expect(regRes.body.data.user.role).toBe(UserRole.MEMBER);
+
+    // 3 failed logins -> 3rd attempt locks for 5 seconds and requires CAPTCHA
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'thanhlong.ct@gmail.com', password: 'WrongPassword1' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'thanhlong.ct@gmail.com', password: 'WrongPassword2' })
+      .expect(401);
+
+    const thirdFail = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'thanhlong.ct@gmail.com', password: 'WrongPassword3' })
+      .expect(429);
+
+    expect(thirdFail.body.error.code).toBe('AUTH_TEMPORARILY_LOCKED');
+    expect(thirdFail.body.error.details.lockoutSecondsRemaining).toBe(5);
+    expect(thirdFail.body.error.details.captchaRequired).toBe(true);
+
+    // SVG CAPTCHA endpoint issues signed challenge
+    const captchaRes = await request(app.getHttpServer())
+      .get('/api/v1/auth/captcha')
+      .expect(200);
+    expect(captchaRes.body.data.captchaToken).toBeTruthy();
+    expect(captchaRes.body.data.svgDataUri).toContain('data:image/svg+xml');
+
+    // Forgot-password with unknown Gmail fails 3 times -> triggers 5s lock + CAPTCHA
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'nonexistent.user@gmail.com' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'nonexistent.user@gmail.com' })
+      .expect(400);
+    const forgotLock = await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'nonexistent.user@gmail.com' })
+      .expect(429);
+    expect(forgotLock.body.error.code).toBe('AUTH_TEMPORARILY_LOCKED');
+    expect(forgotLock.body.error.details.lockoutSecondsRemaining).toBe(5);
+    expect(forgotLock.body.error.details.captchaRequired).toBe(true);
+  });
+
+  it('TC-09: Post Trace scans listing URL across all channels analyzing content, image, price, author & postedAt', async () => {
+    const scanRes = await request(app.getHttpServer())
+      .post('/api/v1/post-trace/scan')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        sourceUrl: 'https://bds.lamthutuc.vn/bds/nha-pho-kdc-hong-phat-ninh-kieu-ct00101',
+        minSimilarity: 25,
+      })
+      .expect(201);
+
+    expect(scanRes.body.success).toBe(true);
+    expect(scanRes.body.data.matchesCount).toBeGreaterThanOrEqual(2);
+    const firstMatch = scanRes.body.data.matches[0];
+    expect(firstMatch.contentScore).toBeGreaterThanOrEqual(55);
+    expect(firstMatch.overallScore).toBeGreaterThanOrEqual(75);
+    expect(firstMatch.imageScore).toBe(100);
+    expect(firstMatch.priceScore).toBe(100);
+    expect(firstMatch.authorName).toBeTruthy();
+    expect(firstMatch.postedAt).toBeTruthy();
+
+    const listMatches = await request(app.getHttpServer())
+      .get(`/api/v1/post-trace/matches?traceRunId=${scanRes.body.data.id}&page=1&limit=5`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(listMatches.body.success).toBe(true);
+    expect(listMatches.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(listMatches.body.meta.limit).toBe(5);
+  });
+
+  it('TC-10: Activity Logs records member actions, supports pagination & date range, and restricts access to Admin/Manager', async () => {
+    // AGENT must be denied HTTP 403
+    await request(app.getHttpServer())
+      .get('/api/v1/activity-logs')
+      .set('Authorization', `Bearer ${agentToken}`)
+      .expect(403);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const logsRes = await request(app.getHttpServer())
+      .get(`/api/v1/activity-logs?page=1&limit=5&dateFrom=${today}&dateTo=${today}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(logsRes.body.success).toBe(true);
+    expect(logsRes.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(logsRes.body.meta.limit).toBe(5);
+    expect(
+      logsRes.body.data.some(
+        (l: any) => l.module === 'POST_TRACE' || l.module === 'AUTH',
+      ),
+    ).toBe(true);
+
+    // Check options endpoint
+    const optRes = await request(app.getHttpServer())
+      .get('/api/v1/activity-logs/options')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(optRes.body.success).toBe(true);
+    expect(Array.isArray(optRes.body.data.members)).toBe(true);
   });
 });

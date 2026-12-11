@@ -73,7 +73,7 @@ export default async function PropertyDetailPage({ params, searchParams }: Detai
   const trackingShortCode = typeof sp.tc === 'string' ? sp.tc : typeof sp.utm_content === 'string' ? sp.utm_content : null;
   const utmSource = typeof sp.utm_source === 'string' ? sp.utm_source : 'website';
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://propflow.vn';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bds.lamthutuc.vn';
   const provinceSlug = property.provinceSlug || 'can-tho';
   const wardSlug = property.wardSlug || 'ninh-kieu';
   const categorySlug = getCategorySlugForProperty(property.transactionType, property.propertyType);
@@ -241,9 +241,9 @@ export default async function PropertyDetailPage({ params, searchParams }: Detai
       {/* Main Two-Column Content */}
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="lux-card p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-extrabold text-primary">
+              <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-800">
                 MÃ BĐS: {property.code}
               </span>
               {property.legalStatus && (
@@ -264,7 +264,7 @@ export default async function PropertyDetailPage({ params, searchParams }: Detai
             </p>
 
             {/* Golden Specs Bar */}
-            <div className="mt-6 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-3 rounded-xl border border-amber-200/80 bg-[#FAF7F2] p-4 sm:grid-cols-4">
               <div>
                 <p className="text-xs font-medium text-slate-500">Mức giá niêm yết</p>
                 <p className="mt-0.5 font-heading text-xl font-extrabold text-primary tabular-nums">

@@ -19,9 +19,9 @@ export function StatusBadge({
 }) {
   const styles: Record<string, string> = {
     default: 'bg-slate-100 text-slate-700 border-slate-200',
-    primary: 'bg-blue-50 text-[#0F4C81] border-blue-200',
+    primary: 'bg-emerald-50 text-[#065F46] border-emerald-200',
     success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200',
+    warning: 'bg-amber-50 text-amber-800 border-amber-300',
     danger: 'bg-red-50 text-red-700 border-red-200',
     neutral: 'bg-slate-100 text-slate-600 border-slate-200',
   };
@@ -53,8 +53,8 @@ export function EmptyState({
   onCtaClick?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-primary">
+    <div className="lux-card flex flex-col items-center justify-center border-dashed border-amber-300/80 px-6 py-12 text-center">
+      <div className="lux-icon-3d mb-3 flex h-12 w-12 items-center justify-center rounded-2xl text-emerald-700">
         <Inbox className="h-6 w-6" />
       </div>
       <h3 className="font-heading text-base font-bold text-slate-900">{title}</h3>
@@ -62,7 +62,7 @@ export function EmptyState({
       {ctaLabel && ctaHref && (
         <Link
           href={ctaHref}
-          className="mt-4 inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-700"
+          className="lux-btn-emerald mt-4 inline-flex items-center rounded-xl px-4 py-2 text-sm font-semibold"
         >
           {ctaLabel}
         </Link>
@@ -71,7 +71,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onCtaClick}
-          className="mt-4 inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-700"
+          className="lux-btn-emerald mt-4 inline-flex items-center rounded-xl px-4 py-2 text-sm font-semibold"
         >
           {ctaLabel}
         </button>

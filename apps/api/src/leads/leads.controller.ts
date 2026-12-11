@@ -33,8 +33,21 @@ export class LeadsController {
     @Query('horizon') horizon?: string,
     @Query('search') search?: string,
     @Query('provinceCode') provinceCode?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.leadsService.listCustomers({ tier, horizon, search, provinceCode });
+    return this.leadsService.listCustomers({
+      tier,
+      horizon,
+      search,
+      provinceCode,
+      dateFrom,
+      dateTo,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 10,
+    });
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

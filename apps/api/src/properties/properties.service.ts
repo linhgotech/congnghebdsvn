@@ -27,10 +27,17 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { toNullableNumber, toSafeNumber } from '../common/utils/bigint.util';
 import { buildVisitorHash } from '../common/utils/bot-filter.util';
+import {
+  ActivityLogsService,
+  buildDateRangeFilter,
+} from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class PropertiesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly activityLogs?: ActivityLogsService,
+  ) {}
 
   private serializeProperty(prop: any) {
     const channelPosts: Array<{
@@ -147,6 +154,11 @@ export class PropertiesService {
         ...(filter.areaMin !== undefined ? { gte: filter.areaMin } : {}),
         ...(filter.areaMax !== undefined ? { lte: filter.areaMax } : {}),
       };
+    }
+
+    const createdAtRange = buildDateRangeFilter(filter.dateFrom, filter.dateTo);
+    if (createdAtRange) {
+      where.createdAt = createdAtRange;
     }
 
     if (filter.search) {
@@ -270,7 +282,7 @@ export class PropertiesService {
       similar = [...similar, ...fallback];
     }
 
-    const baseUrl = process.env.APP_BASE_URL || 'https://propflow.vn';
+    const baseUrl = process.env.APP_BASE_URL || 'https://bds.lamthutuc.vn';
     const isSold = property.status === PrismaPropertyStatus.SOLD_LEASED;
 
     return {
@@ -281,7 +293,7 @@ export class PropertiesService {
         schemaAvailability: isSold
           ? ('https://schema.org/SoldOut' as const)
           : ('https://schema.org/InStock' as const),
-        title: `${property.title} | PropFlow VN`,
+        title: `${property.title} | Công Nghệ Bất Động Sản`,
         description: `${property.title} - Giá ${formatVndPrice(priceNum, property.transactionType as TransactionType)} - Diện tích ${toSafeNumber(property.areaM2)}m². ${property.legalStatus || 'Pháp lý minh bạch'}.`,
       },
     };
@@ -363,6 +375,14 @@ export class PropertiesService {
 
       await this.syncKnowledgeChunkTx(tx, prop);
       return prop;
+    });
+
+    await this.activityLogs?.record({
+      userId: actorUserId ?? null,
+      action: 'PROPERTY_CREATE',
+      module: 'INVENTORY',
+      targetId: created.id,
+      targetLabel: `${created.code} - ${created.title}`,
     });
 
     return this.serializeProperty(created);
@@ -459,6 +479,14 @@ export class PropertiesService {
       return prop;
     });
 
+    await this.activityLogs?.record({
+      userId: actorUserId ?? null,
+      action: 'PROPERTY_UPDATE',
+      module: 'INVENTORY',
+      targetId: updated.id,
+      targetLabel: `${updated.code} - ${updated.title}`,
+    });
+
     return this.serializeProperty(updated);
   }
 
@@ -500,6 +528,14 @@ export class PropertiesService {
 
       await this.syncKnowledgeChunkTx(tx, prop);
       return prop;
+    });
+
+    await this.activityLogs?.record({
+      userId: actorUserId ?? null,
+      action: 'PROPERTY_STATUS_CHANGE',
+      module: 'INVENTORY',
+      targetId: updated.id,
+      targetLabel: `${updated.code}: ${existing.status} -> ${input.status}`,
     });
 
     return this.serializeProperty(updated);
@@ -558,7 +594,7 @@ export class PropertiesService {
     const phone = property.assignedAgent?.phone || '0907888999';
     return {
       propertyId: property.id,
-      agentName: property.assignedAgent?.fullName || 'Chuyên viên PropFlow Cần Thơ',
+      agentName: property.assignedAgent?.fullName || 'Chuyên viên Công Nghệ BĐS Cần Thơ',
       phone,
       zaloUrl: `https://zalo.me/${phone}`,
     };

@@ -33,7 +33,7 @@ export function HeroSearchBar({
   return (
     <form
       onSubmit={handleSearch}
-      className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg md:grid-cols-12"
+      className="lux-card grid gap-3 p-4 md:grid-cols-12"
     >
       <div className="md:col-span-3">
         <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
@@ -102,7 +102,7 @@ export function HeroSearchBar({
           />
           <button
             type="submit"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-700"
+            className="lux-btn-emerald inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold"
           >
             <Search className="h-4 w-4" />
             <span className="hidden sm:inline">Tìm</span>

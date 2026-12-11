@@ -46,6 +46,8 @@ export function useRealtimeMetrics(invalidateKeys: string[][] = [['dashboard-met
       'cnbds_channel_posts',
       'cnbds_customers',
       'cnbds_post_analytics_events',
+      'cnbds_post_trace_runs',
+      'cnbds_member_activity_logs',
     ];
     const channel = supabase.channel('propflow-admin-realtime');
 

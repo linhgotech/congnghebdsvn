@@ -9,7 +9,16 @@ import {
 } from './enums';
 
 export const VN_PHONE_REGEX = /^0\d{9}$/;
+export const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
 
+export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const;
+export type PageSizeOption = (typeof PAGE_SIZE_OPTIONS)[number];
+
+export const AUTH_MAX_FAILED_ATTEMPTS = 3;
+export const AUTH_LOCKOUT_SECONDS = 5;
+
+export const BRAND_NAME = 'Công Nghệ Bất Động Sản';
+export const BRAND_FULL_TITLE = 'Công Nghệ Bất Động Sản - Cần Thơ & 34 Tỉnh Thành';
 export const DEFAULT_PROVINCE_CODE = '92';
 export const DEFAULT_PROVINCE_SLUG = 'can-tho';
 export const MIN_VERIFIED_VIEW_DWELL_MS = 5000;

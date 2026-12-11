@@ -8,7 +8,7 @@ export class SeoService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getSitemapData() {
-    const baseUrl = (process.env.APP_BASE_URL || 'https://propflow.vn').replace(/\/+$/, '');
+    const baseUrl = (process.env.APP_BASE_URL || 'https://bds.lamthutuc.vn').replace(/\/+$/, '');
 
     const [activeProvinces, activeWards, properties] = await Promise.all([
       this.prisma.adminUnit.findMany({

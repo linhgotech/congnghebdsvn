@@ -19,8 +19,8 @@ export default function InteractiveSplitMap({ properties }: { properties: Proper
   const selected = withCoords.find((p) => p.id === selectedId) || withCoords[0];
 
   return (
-    <div className="flex h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+    <div className="lux-card flex h-[540px] flex-col overflow-hidden">
+      <div className="flex items-center justify-between border-b border-amber-200/70 bg-[#FAF7F2] px-4 py-3">
         <div className="flex items-center gap-2">
           <Navigation className="h-4 w-4 text-primary" />
           <span className="text-sm font-bold text-slate-900">Bản đồ BĐS tương tác (PostGIS)</span>
@@ -30,7 +30,7 @@ export default function InteractiveSplitMap({ properties }: { properties: Proper
         </span>
       </div>
 
-      <div className="relative flex-1 overflow-hidden bg-gradient-to-br from-blue-50 via-sky-50 to-emerald-50">
+      <div className="relative flex-1 overflow-hidden bg-gradient-to-br from-emerald-50 via-[#FAF7F2] to-amber-50">
         {/* Stylized river & grid backdrop representing Hau River / Can Tho */}
         <svg
           className="pointer-events-none absolute inset-0 h-full w-full opacity-50"
@@ -46,11 +46,11 @@ export default function InteractiveSplitMap({ properties }: { properties: Proper
           <path
             d="M 40 30 C 160 120, 310 150, 420 260 C 480 320, 540 350, 600 390"
             fill="none"
-            stroke="#93C5FD"
+            stroke="#6EE7B7"
             strokeWidth="26"
             strokeLinecap="round"
           />
-          <text x="330" y="195" fill="#1E40AF" fontSize="12" fontWeight="700" opacity="0.6">
+          <text x="330" y="195" fill="#065F46" fontSize="12" fontWeight="700" opacity="0.65">
             Sông Hậu · TP. Cần Thơ
           </text>
         </svg>

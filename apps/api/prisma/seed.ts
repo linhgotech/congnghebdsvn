@@ -23,6 +23,7 @@ if (!process.env.DATABASE_URL) {
 }
 
 import {
+  ActivityStatus,
   ActorType,
   AdminUnitLevel,
   AnalyticsEventType,
@@ -713,7 +714,7 @@ async function main() {
         propertyId: null,
         docType: 'MARKET_FAQ',
         content:
-          'Thị trường BĐS TP. Cần Thơ hỗ trợ vay ngân hàng tối đa 70% giá trị định giá trong 20-25 năm với lãi suất ưu đãi từ 6.8%/năm. Thuế phí sang tên gồm lệ phí trước bạ 0.5% và thuế TNCN 2%. PropFlow VN cam kết pháp lý minh bạch, kiểm tra quy hoạch miễn phí tại Ninh Kiều, Cái Răng, Bình Thủy, Ô Môn, Thốt Nốt.',
+          'Thị trường BĐS TP. Cần Thơ hỗ trợ vay ngân hàng tối đa 70% giá trị định giá trong 20-25 năm với lãi suất ưu đãi từ 6.8%/năm. Thuế phí sang tên gồm lệ phí trước bạ 0.5% và thuế TNCN 2%. Công Nghệ Bất Động Sản cam kết pháp lý minh bạch, kiểm tra quy hoạch miễn phí tại Ninh Kiều, Cái Răng, Bình Thủy, Ô Môn, Thốt Nốt và 34 tỉnh thành.',
         metadata: { region: 'TP. Cần Thơ', topic: 'loan_and_legal_faq' },
       },
     });
@@ -741,7 +742,7 @@ async function main() {
           propertyId: prop.id,
           channelCode: chCode,
           externalPostId: `ext_${chCode.toLowerCase()}_${shortCode}`,
-          externalUrl: `https://propflow.vn/r/${shortCode}`,
+          externalUrl: `https://bds.lamthutuc.vn/r/${shortCode}`,
           trackingShortCode: shortCode,
           utmParams: {
             utm_source: chCode.toLowerCase(),
@@ -1101,8 +1102,126 @@ async function main() {
     }
   }
 
+  // 7. Seed sample Post Trace Run & Multi-Channel Matches (idempotent)
+  const existingTraceCount = await prisma.postTraceRun.count();
+  if (existingTraceCount === 0 && availableProps[0]) {
+    const targetProp = await prisma.property.findUnique({
+      where: { id: availableProps[0].id },
+      include: {
+        channelPosts: true,
+        assignedAgent: { select: { fullName: true } },
+      },
+    });
+    if (targetProp) {
+      await prisma.postTraceRun.create({
+        data: {
+          sourceUrl: `https://bds.lamthutuc.vn/bds/${targetProp.slug}`,
+          sourceTitle: targetProp.title,
+          sourceDescription: targetProp.description,
+          sourcePriceVnd: targetProp.priceVnd,
+          sourceImages: targetProp.images,
+          sourceChannel: 'WEBSITE',
+          sourceAuthor: targetProp.assignedAgent?.fullName || superAdmin.fullName,
+          sourcePostedAt: targetProp.createdAt,
+          totalScanned: createdPosts.length + seededProperties.length,
+          matchesCount: Math.max(1, targetProp.channelPosts.length),
+          createdById: superAdmin.id,
+          matches: {
+            create: targetProp.channelPosts.map((cp, idx) => ({
+              propertyId: targetProp.id,
+              channelPostId: cp.id,
+              channelCode: cp.channelCode,
+              postUrl: cp.externalUrl || `https://bds.lamthutuc.vn/r/${cp.trackingShortCode}`,
+              title: targetProp.title,
+              priceVnd: targetProp.priceVnd,
+              priceDiffPct: 0,
+              thumbnailUrl: targetProp.images[0] ?? null,
+              authorName: targetProp.assignedAgent?.fullName || agent.fullName,
+              postedAt: cp.publishedAt || cp.createdAt,
+              contentScore: Math.max(82, 98 - idx * 4),
+              imageScore: 100,
+              priceScore: 100,
+              overallScore: Math.max(88, 99 - idx * 3),
+              matchReasons: [
+                'Trùng khớp hình ảnh sản phẩm (100%)',
+                'Tương đồng nội dung bài viết & địa chỉ KDC Hồng Phát',
+                'Cùng mã sản phẩm BĐS gốc trên đa kênh',
+              ],
+            })),
+          },
+        },
+      });
+    }
+  }
+
+  // 8. Seed sample Member Activity Logs (idempotent)
+  const existingMemberLogsCount = await prisma.memberActivityLog.count();
+  if (existingMemberLogsCount === 0) {
+    await prisma.memberActivityLog.createMany({
+      data: [
+        {
+          userId: superAdmin.id,
+          userEmail: superAdmin.email,
+          userFullName: superAdmin.fullName,
+          userRole: superAdmin.role,
+          action: 'LOGIN_SUCCESS',
+          module: 'AUTH',
+          targetLabel: 'Phiên quản trị Công Nghệ Bất Động Sản',
+          ipAddress: '113.161.72.18',
+          userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0',
+          status: ActivityStatus.SUCCESS,
+          metadata: { provider: 'LOCAL' },
+          createdAt: new Date(now - 3 * 3600_000),
+        },
+        {
+          userId: manager.id,
+          userEmail: manager.email,
+          userFullName: manager.fullName,
+          userRole: manager.role,
+          action: 'BATCH_PUBLISH',
+          module: 'SYNDICATION',
+          targetLabel: 'Phát hành 24 tin đa kênh TP. Cần Thơ (Website/Facebook/Zalo/Portal)',
+          ipAddress: '113.161.72.45',
+          userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0',
+          status: ActivityStatus.SUCCESS,
+          metadata: { channels: ['WEBSITE', 'FACEBOOK_PAGE', 'ZALO_OA', 'PORTAL_BDS'] },
+          createdAt: new Date(now - 2 * 3600_000),
+        },
+        {
+          userId: agent.id,
+          userEmail: agent.email,
+          userFullName: agent.fullName,
+          userRole: agent.role,
+          action: 'PROPERTY_UPDATE',
+          module: 'INVENTORY',
+          targetId: availableProps[0]?.id ?? null,
+          targetLabel: 'CT00101 - Cập nhật pháp lý sổ hồng hoàn công',
+          ipAddress: '14.241.120.11',
+          userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari/605.1',
+          status: ActivityStatus.SUCCESS,
+          metadata: { field: 'legalStatus' },
+          createdAt: new Date(now - 90 * 60_000),
+        },
+        {
+          userId: superAdmin.id,
+          userEmail: superAdmin.email,
+          userFullName: superAdmin.fullName,
+          userRole: superAdmin.role,
+          action: 'POST_TRACE_SCAN',
+          module: 'POST_TRACE',
+          targetLabel: 'Truy vết đa kênh sản phẩm CT00101 tại Ninh Kiều',
+          ipAddress: '113.161.72.18',
+          userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0',
+          status: ActivityStatus.SUCCESS,
+          metadata: { matchesFound: 4 },
+          createdAt: new Date(now - 30 * 60_000),
+        },
+      ],
+    });
+  }
+
   console.log(
-    `✅ Seed hoàn tất: ${PROVINCES_34.length} tỉnh/thành, ${CAN_THO_WARDS.length} phường/xã Cần Thơ, ${propertySeeds.length} BĐS, ${customerSeeds.length} khách hàng 360°, ${createdPosts.length} bài đăng đa kênh.`,
+    `✅ Seed hoàn tất: ${PROVINCES_34.length} tỉnh/thành, ${CAN_THO_WARDS.length} phường/xã Cần Thơ, ${propertySeeds.length} BĐS, ${customerSeeds.length} khách hàng 360°, ${createdPosts.length} bài đăng đa kênh, dữ liệu Truy vết & Log thành viên.`,
   );
 }
 

@@ -210,3 +210,40 @@ Vì cả **Render** và **Vercel** đều đã liên kết trực tiếp với G
   - `DATABASE_URL` (Supabase cổng `6543`)
   - `DIRECT_URL` (Supabase cổng `5432`)
 - *(Tùy chọn)* Thêm `RENDER_API_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` nếu muốn GitHub Actions điều phối thứ tự deploy; có thể **bỏ trống** `RENDER_WORKER_DEPLOY_HOOK_URL` vì bạn không dùng Worker trả phí.
+
+---
+
+## PHẦN 6: KÍCH HOẠT ĐĂNG NHẬP OAUTH (GOOGLE / FACEBOOK / ZALO) & GỬI OTP GMAIL THỰC TẾ TRÊN RENDER
+
+Hệ thống **Công Nghệ Bất Động Sản - Cần Thơ & 34 Tỉnh Thành** đã tích hợp sẵn luồng OAuth thực tế, đăng ký Gmail, gửi mã OTP 6 số qua Gmail khi quên mật khẩu, khóa 5 giây + CAPTCHA sau 3 lần nhập sai. Để bật đủ 4 dịch vụ trên **Render Dashboard ➔ `cnbds-propflow-api` ➔ Environment**, bổ sung các biến sau:
+
+### 6.1. Gửi OTP thực tế qua Gmail (App Password)
+1. Vào [Google Account Security](https://myaccount.google.com/security) ➔ Bật **Xác minh 2 bước (2-Step Verification)** ➔ Tạo **Mật khẩu ứng dụng (App Password)** 16 ký tự.
+2. Thêm vào Render Environment:
+   - `SMTP_HOST` = `smtp.gmail.com`
+   - `SMTP_PORT` = `465`
+   - `SMTP_USER` = `<tai-khoan-gmail-cua-ban>@gmail.com`
+   - `SMTP_PASS` = `<app-password-16-ky-tu>`
+   - `SMTP_FROM` = `"Công Nghệ Bất Động Sản" <<tai-khoan-gmail-cua-ban>@gmail.com>`
+
+### 6.2. Đăng nhập liên kết Google (Gmail)
+1. Vào [Google Cloud Console ➔ Credentials](https://console.cloud.google.com/apis/credentials) ➔ **Create OAuth Client ID (Web Application)**.
+2. **Authorized redirect URI:** `https://<ten-service-render>.onrender.com/api/v1/auth/oauth/google/callback`
+3. Thêm vào Render Environment:
+   - `API_BASE_URL` = `https://<ten-service-render>.onrender.com`
+   - `GOOGLE_CLIENT_ID` = `<client-id>`
+   - `GOOGLE_CLIENT_SECRET` = `<client-secret>`
+
+### 6.3. Đăng nhập liên kết Facebook
+1. Vào [Meta for Developers](https://developers.facebook.com/apps) ➔ Tạo App **Facebook Login** ➔ **Valid OAuth Redirect URIs:** `https://<ten-service-render>.onrender.com/api/v1/auth/oauth/facebook/callback`
+2. Thêm vào Render Environment:
+   - `FACEBOOK_CLIENT_ID` = `<app-id>`
+   - `FACEBOOK_CLIENT_SECRET` = `<app-secret>`
+
+### 6.4. Đăng nhập liên kết Zalo
+1. Vào [Zalo Developers](https://developers.zalo.me/) ➔ Tạo ứng dụng ➔ **Callback URL:** `https://<ten-service-render>.onrender.com/api/v1/auth/oauth/zalo/callback`
+2. Thêm vào Render Environment:
+   - `ZALO_APP_ID` = `<zalo-app-id>`
+   - `ZALO_APP_SECRET` = `<zalo-app-secret>`
+
+> **Mẹo bảo mật:** Thêm `CAPTCHA_SECRET` (chuỗi ngẫu nhiên >= 32 ký tự) trên Render để ký số mã CAPTCHA SVG độc lập với `JWT_ACCESS_SECRET`.
